@@ -39,6 +39,7 @@ final class AppSettings {
         var lyricsTranslationEnabled = false
         /// Default target language for translated lyrics.
         var lyricsTranslationLanguage: AppLanguage = .system
+        var musicHapticsEnabled = true
 
         init() {}
 
@@ -67,6 +68,7 @@ final class AppSettings {
             favoriteAlbumIds = (try? c.decodeIfPresent([Int64].self, forKey: .favoriteAlbumIds)) ?? []
             lyricsTranslationEnabled = try c.decodeIfPresent(Bool.self, forKey: .lyricsTranslationEnabled) ?? false
             lyricsTranslationLanguage = (try? c.decodeIfPresent(AppLanguage.self, forKey: .lyricsTranslationLanguage)) ?? .system
+            musicHapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicHapticsEnabled) ?? true
         }
     }
 
@@ -239,6 +241,11 @@ final class AppSettings {
     var lyricsTranslationLanguage: AppLanguage {
         get { stored.lyricsTranslationLanguage }
         set { update { $0.lyricsTranslationLanguage = newValue } }
+    }
+
+    var musicHapticsEnabled: Bool {
+        get { stored.musicHapticsEnabled }
+        set { update { $0.musicHapticsEnabled = newValue } }
     }
 
     private func update(_ change: (inout Stored) -> Void) {

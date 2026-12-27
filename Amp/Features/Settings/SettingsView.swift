@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
+import MediaAccessibility
 
 enum SettingsPageRoute: String, Hashable { case appearance, appIcon, language, visualizer, playback, audio, library, metadata, about, playerBackground, imageCredits, player, widgets, updates, lastFM }
 
@@ -1743,6 +1744,8 @@ private struct AudioSettingsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(PlayerController.self) private var player
     @Environment(\.palette) private var palette
+    @State private var musicHapticsActive = false
+    @State private var musicHapticsObserver: NSObjectProtocol?
 
     private var bitPerfectBinding: Binding<Bool> {
         Binding(
@@ -1758,8 +1761,23 @@ private struct AudioSettingsView: View {
         @Bindable var settings = settings
         SettingsPage {
             SettingsGroup(L("Sound")) {
-                SettingsLink(L("Audio & Equalizer"), subtitle: L("8-band equalizer, presets and audio effects"), icon: "slider.vertical.3", tool: .equalizer)
+                SettingsLink(L("Audio & Equalizer"), subtitle: L("Parametric and graphic EQ, tone controls and presets"), icon: "slider.vertical.3", tool: .equalizer)
             }
+
+            SettingsGroup(L("Music Haptics")) {
+                Toggle(L("Support Apple Music Haptics"), isOn: $settings.musicHapticsEnabled)
+                    .font(.body.weight(.medium))
+                    .padding(.horizontal, Spacing.lg)
+                    .padding(.vertical, 14)
+                    .accessibilityIdentifier("musicHapticsToggle")
+                Divider().padding(.leading, Spacing.lg)
+                LabeledContent(L("iOS Music Haptics"), value: musicHapticsActive ? L("On") : L("Off"))
+                    .padding(.horizontal, Spacing.lg)
+                    .padding(.vertical, 10)
+            }
+            Text(L("For supported recordings, amp shares the track ISRC with iOS. Enable Music Haptics in Settings > Accessibility > Music Haptics. iOS controls haptic intensity; apps cannot override it."))
+                .font(.footnote).foregroundStyle(palette.onSurfaceVariant)
+                .padding(.horizontal, Spacing.lg)
 
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 SettingsGroup(L("Headphones & Bluetooth")) {
@@ -1795,6 +1813,19 @@ private struct AudioSettingsView: View {
             }
         }
         .navigationTitle(L("Audio"))
+        .onAppear {
+            if #available(iOS 18.0, *) {
+                musicHapticsActive = MAMusicHapticsManager.shared.isActive
+                musicHapticsObserver = NotificationCenter.default.addObserver(
+                    forName: MAMusicHapticsManager.activeStatusDidChangeNotification,
+                    object: nil, queue: .main
+                ) { _ in Task { @MainActor in musicHapticsActive = MAMusicHapticsManager.shared.isActive } }
+            }
+        }
+        .onDisappear {
+            if let musicHapticsObserver { NotificationCenter.default.removeObserver(musicHapticsObserver); self.musicHapticsObserver = nil }
+        }
+        .onChange(of: settings.musicHapticsEnabled) { _, _ in player.refreshSystemPlayback() }
     }
 }
 

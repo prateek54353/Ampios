@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import MediaPlayer
+import MediaAccessibility
 import Observation
 import UIKit
 
@@ -80,6 +81,9 @@ final class PlayerController {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var artwork: MPMediaItemArtwork?
     @ObservationIgnored private var artworkSongId: Int64?
+    @ObservationIgnored private var musicHapticsSongID: Int64?
+    @ObservationIgnored private var musicHapticsISRC: String?
+    @ObservationIgnored private var musicHapticsLookupTask: Task<Void, Never>?
     private(set) var activeStream: AudioStream?
     private(set) var isStreamPlaying = false
     private(set) var streamBuffering = false
@@ -1264,6 +1268,10 @@ final class PlayerController {
         PlayerWidgetPublisher.publish(song: state.currentSong, playing: state.isPlaying, positionMs: currentPositionMs(),
                                       durationMs: state.durationMs, database: database, forceReload: forceWidgetReload)
         guard let song = state.currentSong else {
+            musicHapticsLookupTask?.cancel()
+            musicHapticsLookupTask = nil
+            musicHapticsSongID = nil
+            musicHapticsISRC = nil
             animatedArtworkTask?.cancel()
             animatedArtworkTask = nil
             animatedArtwork = nil
@@ -1291,10 +1299,39 @@ final class PlayerController {
             MPNowPlayingInfoPropertyElapsedPlaybackTime: Double(currentPositionMs()) / 1000,
             MPNowPlayingInfoPropertyPlaybackRate: state.isPlaying ? 1.0 : 0.0,
         ]
+        if #available(iOS 18.0, *), settings?.musicHapticsEnabled != false {
+            if musicHapticsSongID == song.id, let musicHapticsISRC {
+                info[MPNowPlayingInfoPropertyInternationalStandardRecordingCode] = musicHapticsISRC
+            } else {
+                resolveMusicHapticsISRC(for: song)
+            }
+        }
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
         addAnimatedArtwork(to: &info)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         MPNowPlayingInfoCenter.default().playbackState = state.isPlaying ? .playing : .paused
+    }
+
+    @available(iOS 18.0, *)
+    private func resolveMusicHapticsISRC(for song: Song) {
+        guard settings?.musicHapticsEnabled != false, musicHapticsSongID != song.id else { return }
+        musicHapticsLookupTask?.cancel()
+        musicHapticsSongID = song.id
+        musicHapticsISRC = nil
+        let asset = AVURLAsset(url: song.url)
+        musicHapticsLookupTask = Task { [weak self] in
+            let code: String?
+            do {
+                let metadata = try await asset.load(.metadata)
+                let raw = metadata.first(where: { $0.identifier == .id3MetadataInternationalStandardRecordingCode })?.stringValue
+                let candidate = raw?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                code = candidate.flatMap { $0.range(of: "^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$", options: .regularExpression) == nil ? nil : $0 }
+            } catch { code = nil }
+            guard !Task.isCancelled, let self, self.state.currentSong?.id == song.id else { return }
+            self.musicHapticsISRC = code
+            self.musicHapticsLookupTask = nil
+            if code != nil { self.updateNowPlaying() }
+        }
     }
 
     func setAnimatedArtworkEnabled(_ enabled: Bool) {
