@@ -10,6 +10,7 @@ struct NowPlayingView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(AppSettings.self) private var settings
     @Environment(SoundStore.self) private var sound
+    @Environment(AppSettings.self) private var appSettings
     @Environment(PlayerDock.self) private var dock
     @Environment(\.playerForegroundInk) private var playerInk
     @Environment(\.playerArtworkPresent) private var playerArtworkPresent
@@ -1466,7 +1467,7 @@ private struct AirPlayRouteButton: UIViewRepresentable {
 // this view is a player-native, pixel-console control surface rather than a second DSP.
 private struct PlayerEqualizerView: View {
     @Environment(SoundStore.self) private var sound
-    @Environment(\\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismiss
     @State private var showingSavePreset = false
     @State private var presetName = ""
 
@@ -1677,7 +1678,7 @@ private struct PlayerEqualizerView: View {
             }
             .tint(ink)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                ForEach(0..<settings.activeBandCount, id: \\.self) { index in
+                ForEach(0..<settings.activeBandCount, id: \.self) { index in
                     let band = settings.bands[index]
                     let selected = index == selectedIndex
                     VStack(alignment: .leading, spacing: 7) {
@@ -1689,7 +1690,7 @@ private struct PlayerEqualizerView: View {
                         .font(.system(size: 10, weight: .black, design: .monospaced))
                         .foregroundStyle(selected ? ink : .white.opacity(0.72))
                         HStack(spacing: 3) {
-                            ForEach(0..<15, id: \\.self) { cell in
+                            ForEach(0..<15, id: \.self) { cell in
                                 Rectangle()
                                     .fill(Float(cell) < (band.gainDb + 15) / 2 ? ink : mutedInk.opacity(0.25))
                                     .frame(height: 9)
