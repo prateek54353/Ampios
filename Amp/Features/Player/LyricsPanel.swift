@@ -634,58 +634,35 @@ struct SyncedLyricsView: View {
         return immersive ? UnitPoint(x: 0.5, y: 0.24) : .center
     }
 
-    private func wordColor(_ index: Int, sung: Int) -> Color {
-        if immersive {
-            return index <= sung ? Color.white : Color.white.opacity(0.55)
-        }
-        if index < sung { return palette.onSurface }
-        return index == sung ? palette.primary : palette.onSurfaceVariant
-    }
-
     private func lineText(_ line: LyricLine, index: Int, current: Int, position: Int64) -> some View {
         let isCurrent = current >= 0 && lines.indices.contains(current) && line.timeMs == lines[current].timeMs
         let distance = abs(index - current)
         let text = line.text.isEmpty ? "♪" : line.text
-        let base = Text(text)
-        let styled: Text
-        if isCurrent, let words = line.words {
-            let sung = lyrics.wordAt(line: index, position)
-            styled = words.enumerated().reduce(Text("")) { acc, item in
-                let word = item.element
-                let characters = Array(word.text)
-                let endMs: Int64 = {
-                    if item.offset + 1 < words.count { return words[item.offset + 1].timeMs }
-                    if index + 1 < lines.count { return lines[index + 1].timeMs }
-                    return word.timeMs + 650
-                }()
-                let progress = min(max(Double(position - word.timeMs) / Double(max(endMs - word.timeMs, 1)), 0), 1)
-                let visibleCount: Int
-                if item.offset < sung { visibleCount = characters.count }
-                else if item.offset == sung && sung >= 0 {
-                    visibleCount = min(characters.count, max(1, Int(ceil(progress * Double(characters.count)))))
-                } else { visibleCount = 0 }
-                let letters = characters.enumerated().reduce(Text("")) { letterText, character in
-                    letterText + Text(String(character.element)).foregroundColor(
-                        character.offset < visibleCount ? wordColor(item.offset, sung: sung) : wordColor(words.count, sung: sung)
-                    )
-                }
-                return acc + letters
+        let wordTimed = isCurrent && !(line.words?.isEmpty ?? true)
+        let vocalistAlignment: HorizontalAlignment = line.vocalist == 2 ? .trailing : .leading
+        let vocalistFrameAlignment: Alignment = line.vocalist == 2 ? .trailing : .leading
+        let fontSize: CGFloat = compact ? 17 : (immersive ? 30 : 22)
+        let fontWeight: UIFont.Weight = .bold
+        let font = UIFontMetrics(forTextStyle: compact ? .headline : .title2)
+            .scaledFont(for: UIFont.systemFont(ofSize: fontSize, weight: fontWeight))
+        let completedColor = UIColor(immersive ? .white : palette.onSurface)
+        let activeColor = UIColor(immersive ? .white : palette.primary)
+        let pendingColor: UIColor = {
+            if immersive { return UIColor.white.withAlphaComponent(0.55) }
+            return UIColor(palette.onSurfaceVariant)
+        }()
+        let inactiveColor: Color = {
+            if immersive {
+                let opacity: Double
+                if index == current - 1 { opacity = 0.28 }
+                else if index == current + 1 { opacity = 0.44 }
+                else if distance == 2 { opacity = 0.28 }
+                else { opacity = 0.18 }
+                return Color.white.opacity(opacity)
             }
-        } else if isCurrent {
-            // Line-synced lyrics highlight the line only. Letter/word progression is reserved
-            // for sources that provide actual word timestamps.
-            styled = base.foregroundColor(immersive ? .white : palette.onSurface)
-        } else if immersive {
-            let opacity: Double
-            if index == current - 1 { opacity = 0.28 }
-            else if index == current + 1 { opacity = 0.44 }
-            else if distance == 2 { opacity = 0.28 }
-            else { opacity = 0.18 }
-            styled = base.foregroundColor(Color.white.opacity(opacity))
-        } else {
             let fade = compact ? 1 : max(1 - Double(distance) * 0.15, 0.45)
-            styled = base.foregroundColor(palette.onSurfaceVariant.opacity(fade))
-        }
+            return palette.onSurfaceVariant.opacity(fade)
+        }()
         let translationColor: Color = {
             if immersive {
                 if isCurrent { return palette.primary.opacity(0.95) }
@@ -700,15 +677,30 @@ struct SyncedLyricsView: View {
             if distance == 2 { return 1.0 }
             return 1.8
         }()
-        let vocalistAlignment: HorizontalAlignment = line.vocalist == 2 ? .trailing : .leading
-        let vocalistFrameAlignment: Alignment = line.vocalist == 2 ? .trailing : .leading
-        let vocalistScaleAnchor: UnitPoint = line.vocalist == 2 ? .trailing : .leading
         return VStack(alignment: vocalistAlignment, spacing: compact ? 2 : 5) {
-            styled
-                .font(compact ? .headline : (immersive ? .system(size: 30, weight: .bold) : .title2.weight(.bold)))
-                .tracking(immersive ? -0.4 : 0)
-                .lineSpacing(immersive ? 1 : 0)
-                .multilineTextAlignment(line.vocalist == 2 ? .trailing : .leading)
+            if wordTimed, let words = line.words {
+                SyncedLyricWordText(
+                    text: text,
+                    words: words,
+                    positionMs: position,
+                    nextLineTimeMs: lines.indices.contains(index + 1) ? lines[index + 1].timeMs : nil,
+                    font: font,
+                    tracking: immersive ? -0.4 : 0,
+                    alignment: line.vocalist == 2 ? .right : .left,
+                    pendingColor: pendingColor,
+                    completedColor: completedColor,
+                    activeColor: activeColor
+                )
+                .frame(maxWidth: .infinity, alignment: vocalistFrameAlignment)
+                .accessibilityLabel(text)
+            } else {
+                Text(text)
+                    .font(compact ? .headline : (immersive ? .system(size: 30, weight: .bold) : .title2.weight(.bold)))
+                    .tracking(immersive ? -0.4 : 0)
+                    .lineSpacing(immersive ? 1 : 0)
+                    .foregroundStyle(isCurrent ? (immersive ? Color.white : palette.onSurface) : inactiveColor)
+                    .multilineTextAlignment(line.vocalist == 2 ? .trailing : .leading)
+            }
             if let translated = translations[index], !line.text.isEmpty {
                 Text(translated)
                     .font(compact ? .subheadline.weight(.medium) : (immersive ? .system(size: 18, weight: .medium) : .callout.weight(.medium)))
@@ -718,7 +710,296 @@ struct SyncedLyricsView: View {
         }
         .frame(maxWidth: .infinity, alignment: vocalistFrameAlignment)
         .blur(radius: lineBlur)
-        .scaleEffect(isCurrent || compact || immersive ? 1 : 0.96, anchor: vocalistScaleAnchor)
+        .scaleEffect(isCurrent || compact || immersive ? 1 : 0.96, anchor: line.vocalist == 2 ? .trailing : .leading)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: isCurrent)
+    }
+}
+
+/// Native Core Text renderer for enhanced-LRC words. Unlike rebuilding a SwiftUI Text for every
+/// character, it lays out the lyric once and moves a sub-pixel clipping edge across each timed word.
+private struct SyncedLyricWordText: UIViewRepresentable {
+    let text: String
+    let words: [LyricWord]
+    let positionMs: Int64
+    let nextLineTimeMs: Int64?
+    let font: UIFont
+    let tracking: CGFloat
+    let alignment: NSTextAlignment
+    let pendingColor: UIColor
+    let completedColor: UIColor
+    let activeColor: UIColor
+
+    func makeUIView(context: Context) -> CoreTextLyricDrawingView {
+        CoreTextLyricDrawingView()
+    }
+
+    func updateUIView(_ view: CoreTextLyricDrawingView, context: Context) {
+        view.configure(
+            text: text,
+            words: words,
+            positionMs: positionMs,
+            nextLineTimeMs: nextLineTimeMs,
+            font: font,
+            tracking: tracking,
+            alignment: alignment,
+            pendingColor: pendingColor,
+            completedColor: completedColor,
+            activeColor: activeColor
+        )
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: CoreTextLyricDrawingView, context: Context) -> CGSize {
+        uiView.measure(width: proposal.width ?? 320)
+    }
+}
+
+private final class CoreTextLyricDrawingView: UIView {
+    private var lyricText = ""
+    private var words: [LyricWord] = []
+    private var positionMs: Int64 = 0
+    private var nextLineTimeMs: Int64?
+    private var font = UIFont.systemFont(ofSize: 22, weight: .bold)
+    private var tracking: CGFloat = 0
+    private var alignment: NSTextAlignment = .left
+    private var pendingColor = UIColor.secondaryLabel
+    private var completedColor = UIColor.label
+    private var activeColor = UIColor.systemBlue
+
+    private var pendingFrame: CTFrame?
+    private var completedFrame: CTFrame?
+    private var activeFrame: CTFrame?
+    private var cachedWidth: CGFloat = -1
+    private var cachedTextKey = ""
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        contentMode = .redraw
+        backgroundColor = .clear
+        accessibilityTraits = .staticText
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func configure(
+        text: String,
+        words: [LyricWord],
+        positionMs: Int64,
+        nextLineTimeMs: Int64?,
+        font: UIFont,
+        tracking: CGFloat,
+        alignment: NSTextAlignment,
+        pendingColor: UIColor,
+        completedColor: UIColor,
+        activeColor: UIColor
+    ) {
+        let key = "\(text)|\(font)|\(tracking)|\(alignment.rawValue)|\(bounds.width)"
+        let layoutChanged = key != cachedTextKey
+        self.lyricText = text
+        self.words = words
+        self.positionMs = positionMs
+        self.nextLineTimeMs = nextLineTimeMs
+        self.font = font
+        self.tracking = tracking
+        self.alignment = alignment
+        self.pendingColor = pendingColor
+        self.completedColor = completedColor
+        self.activeColor = activeColor
+        if layoutChanged {
+            cachedTextKey = key
+            rebuildFrames(width: max(bounds.width, 1))
+        }
+        setNeedsDisplay()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if abs(bounds.width - cachedWidth) > 0.5 {
+            rebuildFrames(width: max(bounds.width, 1))
+            setNeedsDisplay()
+        }
+    }
+
+    func measure(width: CGFloat) -> CGSize {
+        let framesetter = makeFramesetter(color: pendingColor)
+        let constraint = CGSize(width: max(width, 1), height: .greatestFiniteMagnitude)
+        let suggested = CTFramesetterSuggestFrameSizeWithConstraints(
+            framesetter,
+            CFRange(location: 0, length: 0),
+            nil,
+            constraint,
+            nil
+        )
+        return CGSize(width: width, height: ceil(suggested.height + 2))
+    }
+
+    private func makeFramesetter(color: UIColor) -> CTFramesetter {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = alignment
+        paragraph.lineBreakMode = .byWordWrapping
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: color,
+            .paragraphStyle: paragraph,
+            .kern: tracking
+        ]
+        let attributed = NSAttributedString(string: lyricText, attributes: attributes)
+        return CTFramesetterCreateWithAttributedString(attributed as CFAttributedString)
+    }
+
+    private func makeFrame(color: UIColor, width: CGFloat, height: CGFloat) -> CTFrame {
+        let framesetter = makeFramesetter(color: color)
+        let path = CGPath(rect: CGRect(x: 0, y: 0, width: width, height: height), transform: nil)
+        return CTFramesetterCreateFrame(
+            framesetter,
+            CFRange(location: 0, length: 0),
+            path,
+            nil
+        )
+    }
+
+    private func rebuildFrames(width: CGFloat) {
+        cachedWidth = width
+        let measured = measure(width: width)
+        let height = max(measured.height, bounds.height, font.lineHeight)
+        pendingFrame = makeFrame(color: pendingColor, width: width, height: height)
+        completedFrame = makeFrame(color: completedColor, width: width, height: height)
+        activeFrame = makeFrame(color: activeColor, width: width, height: height)
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard let context = UIGraphicsGetCurrentContext(),
+              let pendingFrame,
+              let completedFrame,
+              let activeFrame else { return }
+
+        // Core Text uses a bottom-left coordinate system; flip once for UIKit drawing.
+        context.saveGState()
+        context.translateBy(x: 0, y: bounds.height)
+        context.scaleBy(x: 1, y: -1)
+        CTFrameDraw(pendingFrame, context)
+
+        let completedPath = CGMutablePath()
+        let activePath = CGMutablePath()
+        let lines = CTFrameGetLines(pendingFrame) as! [CTLine]
+        let origins = lineOrigins(for: pendingFrame, count: lines.count)
+        let string = lyricText as NSString
+        var searchLocation = 0
+
+        for (wordIndex, word) in words.enumerated() {
+            let needle = word.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !needle.isEmpty, searchLocation <= string.length else { continue }
+            let searchRange = NSRange(location: searchLocation, length: string.length - searchLocation)
+            var range = string.range(of: needle, options: [], range: searchRange)
+            if range.location == NSNotFound {
+                // Enhanced LRC can retain spacing in a timed token; try its untrimmed form too.
+                range = string.range(of: word.text, options: [], range: searchRange)
+            }
+            guard range.location != NSNotFound else { continue }
+            searchLocation = NSMaxRange(range)
+
+            let start = word.timeMs
+            let end: Int64 = {
+                if wordIndex + 1 < words.count, words[wordIndex + 1].timeMs > start {
+                    return words[wordIndex + 1].timeMs
+                }
+                if let nextLineTimeMs, nextLineTimeMs > start { return nextLineTimeMs }
+                return start + 650
+            }()
+            let progress = min(max(Double(positionMs - start) / Double(max(end - start, 1)), 0), 1)
+            guard progress > 0 else { continue }
+
+            let boxes = segmentBoxes(
+                range: range,
+                lines: lines,
+                origins: origins
+            )
+            let totalWidth = boxes.reduce(CGFloat.zero) { $0 + $1.rect.width }
+            guard totalWidth > 0 else { continue }
+            var remaining = totalWidth * progress
+            for box in boxes {
+                let width = box.rect.width
+                guard width > 0, remaining > 0 else { break }
+                let revealed = min(width, remaining)
+                let rect: CGRect
+                if box.rightToLeft {
+                    rect = CGRect(
+                        x: box.rect.maxX - revealed,
+                        y: box.rect.minY,
+                        width: revealed,
+                        height: box.rect.height
+                    )
+                } else {
+                    rect = CGRect(
+                        x: box.rect.minX,
+                        y: box.rect.minY,
+                        width: revealed,
+                        height: box.rect.height
+                    )
+                }
+                (progress >= 1 ? completedPath : activePath).addRect(rect)
+                remaining -= revealed
+            }
+            if progress >= 1 {
+                // The entire word has completed; it remains brightly painted.
+                for box in boxes { completedPath.addRect(box.rect) }
+            }
+        }
+
+        if !completedPath.isEmpty {
+            context.saveGState()
+            context.addPath(completedPath)
+            context.clip()
+            CTFrameDraw(completedFrame, context)
+            context.restoreGState()
+        }
+        if !activePath.isEmpty {
+            context.saveGState()
+            context.addPath(activePath)
+            context.clip()
+            CTFrameDraw(activeFrame, context)
+            context.restoreGState()
+        }
+        context.restoreGState()
+    }
+
+    private func lineOrigins(for frame: CTFrame, count: Int) -> [CGPoint] {
+        guard count > 0 else { return [] }
+        var origins = Array(repeating: CGPoint.zero, count: count)
+        CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
+        return origins
+    }
+
+    private func segmentBoxes(
+        range: NSRange,
+        lines: [CTLine],
+        origins: [CGPoint]
+    ) -> [(rect: CGRect, rightToLeft: Bool)] {
+        var result: [(CGRect, Bool)] = []
+        let rangeEnd = NSMaxRange(range)
+        for (index, line) in lines.enumerated() {
+            let lineRange = CTLineGetStringRange(line)
+            let lineStart = lineRange.location
+            let lineEnd = lineStart + lineRange.length
+            let lower = max(range.location, lineStart)
+            let upper = min(rangeEnd, lineEnd)
+            guard upper > lower, origins.indices.contains(index) else { continue }
+
+            let first = CTLineGetOffsetForStringIndex(line, lower, nil)
+            let last = CTLineGetOffsetForStringIndex(line, upper, nil)
+            var ascent: CGFloat = 0
+            var descent: CGFloat = 0
+            let lineWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
+            let left = min(first, last)
+            let right = max(first, last)
+            let origin = origins[index]
+            let height = max(ascent + descent, font.lineHeight)
+            let top = origin.y - descent
+            let rect = CGRect(x: left, y: top, width: min(right - left, lineWidth), height: height)
+            result.append((rect, last < first))
+        }
+        return result
     }
 }
