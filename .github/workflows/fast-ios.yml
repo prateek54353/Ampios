@@ -11,7 +11,7 @@ on:
       - 'Support/**'
       - 'project.yml'
       - '.github/workflows/fast-ios.yml'
-      - '.github/actions/setup-ios/**
+      - '.github/actions/setup-ios/**'
       - 'Tools/restore_source_timestamps.py'
   workflow_dispatch:
     inputs:
@@ -56,9 +56,9 @@ jobs:
           from pathlib import Path
           lines = Path('build/fast-compile.log').read_text(errors='replace').splitlines()
           errors = [line for line in lines if 'error:' in line.lower()]
-          detail = '\\n'.join(errors[:40] or lines[-100:])[-30000:]
+          detail = '\n'.join(errors[:40] or lines[-100:])[-30000:]
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-              summary.write('## Fast compile failed\\n\\n```text\\n' + detail + '\\n```\\n')
+              summary.write('## Fast compile failed\\n\\n```text\\n' + detail + '\n```\n')
           for error in errors[:20]:
               print('::error::' + error.replace('%', '%25').replace('\\r', '%0D').replace('\\n', '%0A'))
           PY
