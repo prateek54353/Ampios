@@ -646,9 +646,12 @@ struct SyncedLyricsView: View {
             .scaledFont(for: UIFont.systemFont(ofSize: fontSize, weight: fontWeight))
         let completedColor = UIColor(immersive ? .white : palette.onSurface)
         let activeColor = UIColor(immersive ? .white : palette.primary)
+        // A word-timed line is still the active lyric before its first word
+        // starts and between timed segments. Keep its pending text readable;
+        // the completed/active overlays then add the stronger karaoke emphasis.
         let pendingColor: UIColor = {
-            if immersive { return UIColor.white.withAlphaComponent(0.55) }
-            return UIColor(palette.onSurfaceVariant)
+            if immersive { return UIColor.white.withAlphaComponent(0.82) }
+            return UIColor(palette.onSurface).withAlphaComponent(0.78)
         }()
         let inactiveColor: Color = {
             if immersive {
