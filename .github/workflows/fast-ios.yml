@@ -1,0 +1,85 @@
+name: Fast iOS validation
+run-name: Fast iOS compile — ${{ github.ref_name }}
+on:
+  push:
+    branches:
+      - 'personal-build/**'
+    paths:
+      - 'Amp/**'
+      - 'AmpPlayerWidget/**'
+      - 'WidgetShared/**'
+      - 'Support/**'
+      - 'project.yml'
+      - '.github/workflows/fast-ios.yml'
+      - '.github/actions/setup-ios/**
+      - 'Tools/restore_source_timestamps.py'
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner (Apple Silicon is usually preferable when available)
+        type: choice
+        default: macos-15
+        options:
+          - macos-15
+          - macos-15-intel
+permissions:
+  contents: read
+concurrency:
+  group: fast-ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-ios
+        id: setup
+        with:
+          cache-suffix: simulator-debug
+      - name: Compile app for iOS Simulator (no IPA)
+        run: |
+          set -o pipefail
+          if ! xcodebuild build \
+            -project Amp.xcodeproj \
+            -scheme Amp \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages \
+            CODE_SIGNING_ALLOWED=NO \
+            > build/fast-compile.log 2>&1; then
+            python3 - <<'PY'
+          import os
+          from pathlib import Path
+          lines = Path('build/fast-compile.log').read_text(errors='replace').splitlines()
+          errors = [line for line in lines if 'error:' in line.lower()]
+          detail = '\\n'.join(errors[:40] or lines[-100:])[-30000:]
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('## Fast compile failed\\n\\n```text\\n' + detail + '\\n```\\n')
+          for error in errors[:20]:
+              print('::error::' + error.replace('%', '%25').replace('\\r', '%0D').replace('\\n', '%0A'))
+          PY
+            exit 1
+          fi
+          echo 'Simulator compile succeeded. No IPA was packaged.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Save compiled products and module caches
+        if: steps.setup.outputs.build-cache-hit != 'true' && success()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/DerivedData/Build
+            build/DerivedData/ModuleCache.noindex
+            build/DerivedData/SDKStatCaches.noindex
+            build/source-file-stamps.json
+          key: ${{ steps.setup.outputs.build-cache-key }}
+      - name: Upload compiler log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fast-ios-compile-log
+          path: build/fast-compile.log
+          retention-days: 3
+          if-no-files-found: warn
