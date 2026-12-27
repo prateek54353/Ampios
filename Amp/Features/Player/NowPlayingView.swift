@@ -1467,6 +1467,7 @@ private struct AirPlayRouteButton: UIViewRepresentable {
 // this view is a player-native, pixel-console control surface rather than a second DSP.
 private struct PlayerEqualizerView: View {
     @Environment(SoundStore.self) private var sound
+    @Environment(AppSettings.self) private var appSettings
     @Environment(\.dismiss) private var dismiss
     @State private var showingSavePreset = false
     @State private var presetName = ""
