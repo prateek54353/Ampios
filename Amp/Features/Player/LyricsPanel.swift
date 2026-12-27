@@ -1,7 +1,5 @@
 import SwiftUI
-import CoreText
 import UIKit
-import QuartzCore
 
 /// The playing song's lyrics: synced lines follow the music (the current line bright, its words lit
 /// as they are sung when the lyrics time them), a tap on a line seeks to it; plain lyrics scroll.
@@ -17,6 +15,11 @@ struct LyricsPanel: View {
     var immersive = false
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
+    @Environment(AnimatedArtworkStore.self) private var animatedArtworkStore
+    @Environment(PlayerController.self) private var player
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var animatedArtwork: AnimatedArtwork?
     @State private var artworkPalette = ArtworkPaletteState()
     @State private var artworkRevision = 0
 
@@ -28,10 +31,32 @@ struct LyricsPanel: View {
             .environment(\.lyricsColors, colors)
             .environment(\.lyricsCompact, onExpand != nil)
             .environment(\.lyricsImmersive, immersive)
-            .background { if onExpand != nil { CardSurface(colors: colors, shape: shape) } }
+            .background {
+                if immersive, let url = animatedArtwork?.tallStreamURL {
+                    ZStack {
+                        AnimatedArtworkVideoView(
+                            url: url,
+                            isPlaying: player.state.isPlaying && scenePhase == .active && !reduceMotion
+                        )
+                        LinearGradient(
+                            colors: [.black.opacity(0.78), .black.opacity(0.48), .black.opacity(0.72)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                } else if onExpand != nil {
+                    CardSurface(colors: colors, shape: shape)
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: onExpand != nil ? Radius.large : 0, style: .continuous))
             .onReceive(NotificationCenter.default.publisher(for: ArtworkLoader.didChange)) { note in
                 if note.object as? String == song.url.path { artworkRevision += 1 }
+            }
+            .task(id: "\(song.id)|\(immersive)") {
+                guard immersive else { animatedArtwork = nil; return }
+                let result = await animatedArtworkStore.artwork(for: song)
+                guard !Task.isCancelled else { return }
+                animatedArtwork = result
             }
             .task(id: "\(song.url.path)|\(artworkRevision)") {
                 // Resolve cached colours synchronously; this task only fills a cold or edited cover.
@@ -718,9 +743,13 @@ struct SyncedLyricsView: View {
     }
 }
 
-/// Native Core Text renderer for enhanced-LRC words. Unlike rebuilding a SwiftUI Text for every
-/// character, it lays out the lyric once and moves a sub-pixel clipping edge across each timed word.
-private struct SyncedLyricWordText: UIViewRepresentable {
+/// SwiftUI text renderer for enhanced-LRC words.
+///
+/// Keeping the lyric as a native Text view is deliberate: the previous UIKit/Core Text
+/// bridge could report a zero-height layout during SwiftUI's lazy-list updates, making the
+/// entire active line disappear. Native Text owns measurement, wrapping and drawing, so the
+/// active line always retains the same layout as the surrounding lyric lines.
+private struct SyncedLyricWordText: View {
     let text: String
     let words: [LyricWord]
     let positionMs: Int64
@@ -733,399 +762,37 @@ private struct SyncedLyricWordText: UIViewRepresentable {
     let completedColor: UIColor
     let activeColor: UIColor
 
-    func makeUIView(context: Context) -> CoreTextLyricDrawingView {
-        CoreTextLyricDrawingView()
-    }
-
-    func updateUIView(_ view: CoreTextLyricDrawingView, context: Context) {
-        view.configure(
-            text: text,
-            words: words,
-            positionMs: positionMs,
-            isPlaying: isPlaying,
-            nextLineTimeMs: nextLineTimeMs,
-            font: font,
-            tracking: tracking,
-            alignment: alignment,
-            pendingColor: pendingColor,
-            completedColor: completedColor,
-            activeColor: activeColor
-        )
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: CoreTextLyricDrawingView, context: Context) -> CGSize {
-        uiView.measure(width: proposal.width ?? 320)
-    }
-}
-
-private final class CoreTextLyricDrawingView: UIView {
-    private var lyricText = ""
-    private var words: [LyricWord] = []
-    private var reportedPositionMs: Int64 = 0
-    private var isPlaying = false
-    private var anchorPositionMs: Double = 0
-    private var anchorUptime = CACurrentMediaTime()
-    private var clockRate = 1.0
-    private var displayLink: CADisplayLink?
-    private var nextLineTimeMs: Int64?
-    private var font = UIFont.systemFont(ofSize: 22, weight: .bold)
-    private var tracking: CGFloat = 0
-    private var alignment: NSTextAlignment = .left
-    private var pendingColor = UIColor.secondaryLabel
-    private var completedColor = UIColor.label
-    private var activeColor = UIColor.systemBlue
-
-    private var pendingFrame: CTFrame?
-    private var completedFrame: CTFrame?
-    private var activeFrame: CTFrame?
-    private var cachedWidth: CGFloat = -1
-    private var cachedTextKey = ""
-    private var cachedMeasureKey = ""
-    private var cachedMeasuredSize = CGSize.zero
-    private var cachedWordBoxes: [[(rect: CGRect, rightToLeft: Bool)]] = []
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isOpaque = false
-        contentMode = .redraw
-        backgroundColor = .clear
-        accessibilityTraits = .staticText
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    func configure(
-        text: String,
-        words: [LyricWord],
-        positionMs: Int64,
-        isPlaying: Bool,
-        nextLineTimeMs: Int64?,
-        font: UIFont,
-        tracking: CGFloat,
-        alignment: NSTextAlignment,
-        pendingColor: UIColor,
-        completedColor: UIColor,
-        activeColor: UIColor
-    ) {
-        let key = "\(text)|\(words.map(\.text).joined(separator: "\\u{1F}"))|\(font)|\(tracking)|\(alignment.rawValue)|\(bounds.width)|\(pendingColor.hash)|\(completedColor.hash)|\(activeColor.hash)"
-        let layoutChanged = key != cachedTextKey
-        updateClock(reportedPositionMs: positionMs, playing: isPlaying)
-        self.lyricText = text
-        self.words = words
-        self.nextLineTimeMs = nextLineTimeMs
-        self.font = font
-        self.tracking = tracking
-        self.alignment = alignment
-        self.pendingColor = pendingColor
-        self.completedColor = completedColor
-        self.activeColor = activeColor
-        if layoutChanged {
-            cachedTextKey = key
-            rebuildFrames(width: max(bounds.width, 1))
-        }
-        setNeedsDisplay()
-    }
-
-    deinit {
-        displayLink?.invalidate()
-    }
-
-    private func updateClock(reportedPositionMs: Int64, playing: Bool) {
-        let now = CACurrentMediaTime()
-        if isPlaying && playing {
-            let elapsed = max(now - anchorUptime, 0.001)
-            let predicted = anchorPositionMs + elapsed * 1000 * clockRate
-            let drift = Double(reportedPositionMs) - predicted
-            if abs(drift) >= 750 {
-                anchorPositionMs = Double(reportedPositionMs)
-                clockRate = 1
-            } else {
-                // Follow the audio clock without snapping the highlight backwards for
-                // ordinary report jitter. The rate estimate also follows playback-speed changes.
-                let observedRate = (Double(reportedPositionMs) - anchorPositionMs) / (elapsed * 1000)
-                if observedRate.isFinite && (0.5...2.5).contains(observedRate) {
-                    clockRate = clockRate * 0.8 + observedRate * 0.2
-                }
-                anchorPositionMs = predicted + drift * 0.15
-            }
-        } else {
-            anchorPositionMs = Double(reportedPositionMs)
-            clockRate = 1
-        }
-        anchorUptime = now
-        self.reportedPositionMs = reportedPositionMs
-        isPlaying = playing
-        syncDisplayLink()
-    }
-
-    private func currentPositionMs() -> Int64 {
-        guard isPlaying else { return reportedPositionMs }
-        let elapsed = max(CACurrentMediaTime() - anchorUptime, 0)
-        return Int64((anchorPositionMs + elapsed * 1000 * clockRate).rounded())
-    }
-
-    private func syncDisplayLink() {
-        if isPlaying && window != nil {
-            guard displayLink == nil else { return }
-            let link = CADisplayLink(target: self, selector: #selector(displayTick(_:)))
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 60)
-            link.add(to: .main, forMode: .common)
-            displayLink = link
-        } else {
-            displayLink?.invalidate()
-            displayLink = nil
-        }
-    }
-
-    @objc private func displayTick(_ link: CADisplayLink) {
-        guard isPlaying else { return }
-        setNeedsDisplay()
-    }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        syncDisplayLink()
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        if abs(bounds.width - cachedWidth) > 0.5 {
-            rebuildFrames(width: max(bounds.width, 1))
-            setNeedsDisplay()
-        }
-    }
-
-    func measure(width: CGFloat) -> CGSize {
-        let key = "\(lyricText)|\(font)|\(tracking)|\(alignment.rawValue)|\(width)"
-        if key == cachedMeasureKey { return cachedMeasuredSize }
-        let framesetter = makeFramesetter(color: pendingColor)
-        let constraint = CGSize(width: max(width, 1), height: .greatestFiniteMagnitude)
-        let suggested = CTFramesetterSuggestFrameSizeWithConstraints(
-            framesetter,
-            CFRange(location: 0, length: 0),
-            nil,
-            constraint,
-            nil
-        )
-        let measured = CGSize(width: width, height: ceil(suggested.height + 2))
-        cachedMeasureKey = key
-        cachedMeasuredSize = measured
-        return measured
-    }
-
-    private func makeFramesetter(color: UIColor) -> CTFramesetter {
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = alignment
-        paragraph.lineBreakMode = .byWordWrapping
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: color,
-            .paragraphStyle: paragraph,
-            .kern: tracking
-        ]
-        let attributed = NSAttributedString(string: lyricText, attributes: attributes)
-        return CTFramesetterCreateWithAttributedString(attributed as CFAttributedString)
-    }
-
-    private func makeFrame(color: UIColor, width: CGFloat, height: CGFloat) -> CTFrame {
-        let framesetter = makeFramesetter(color: color)
-        let path = CGPath(rect: CGRect(x: 0, y: 0, width: width, height: height), transform: nil)
-        return CTFramesetterCreateFrame(
-            framesetter,
-            CFRange(location: 0, length: 0),
-            path,
-            nil
-        )
-    }
-
-    private func rebuildFrames(width: CGFloat) {
-        cachedWidth = width
-        let measured = measure(width: width)
-        let height = max(measured.height, bounds.height, font.lineHeight)
-        pendingFrame = makeFrame(color: pendingColor, width: width, height: height)
-        completedFrame = makeFrame(color: completedColor, width: width, height: height)
-        activeFrame = makeFrame(color: activeColor, width: width, height: height)
-
-        // Cache each timed word's Core Text geometry. Display-link frames then only
-        // update progress and clip paths; they do not reshape or remeasure the lyric.
-        let lines = CTFrameGetLines(pendingFrame!) as! [CTLine]
-        let origins = lineOrigins(for: pendingFrame!, count: lines.count)
-        let string = lyricText as NSString
-        var searchLocation = 0
-        cachedWordBoxes = words.map { word in
-            let needle = word.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !needle.isEmpty, searchLocation <= string.length else { return [] }
-            let searchRange = NSRange(location: searchLocation, length: string.length - searchLocation)
-            var range = string.range(of: needle, options: [], range: searchRange)
-            if range.location == NSNotFound {
-                range = string.range(of: word.text, options: [], range: searchRange)
-            }
-            guard range.location != NSNotFound else { return [] }
-            searchLocation = NSMaxRange(range)
-            return segmentBoxes(range: range, lines: lines, origins: origins)
-        }
-    }
-
-    override func draw(_ rect: CGRect) {
-        guard let context = UIGraphicsGetCurrentContext(),
-              let pendingFrame,
-              let completedFrame,
-              let activeFrame else { return }
-
-        // Core Text uses a bottom-left coordinate system; flip once for UIKit drawing.
-        context.saveGState()
-        context.translateBy(x: 0, y: bounds.height)
-        context.scaleBy(x: 1, y: -1)
-        CTFrameDraw(pendingFrame, context)
-
-        // If Core Text cannot map even one non-empty timed word back to the
-        // rendered string, the sweep has no reliable geometry to reveal.
-        // Keep the active line readable instead of leaving the whole line in
-        // its dim pending colour. Word timing can still be used on lines whose
-        // word ranges were mapped successfully.
-        let hasUnmappedTimedWord = words.enumerated().contains { index, word in
-            !word.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                && (!cachedWordBoxes.indices.contains(index) || cachedWordBoxes[index].isEmpty)
-        }
-        if hasUnmappedTimedWord {
-            CTFrameDraw(activeFrame, context)
-            context.restoreGState()
-            return
-        }
-
-        let completedPath = CGMutablePath()
-        let activePath = CGMutablePath()
-        var featherStrips: [(rect: CGRect, rightToLeft: Bool)] = []
-        let playbackPositionMs = currentPositionMs()
-
-        for (wordIndex, word) in words.enumerated() {
-            guard cachedWordBoxes.indices.contains(wordIndex) else { continue }
+    private var renderedText: Text {
+        var result = Text("")
+        for index in words.indices {
+            let word = words[index]
             let start = word.timeMs
             let end: Int64 = {
-                if wordIndex + 1 < words.count, words[wordIndex + 1].timeMs > start {
-                    return words[wordIndex + 1].timeMs
+                if index + 1 < words.count, words[index + 1].timeMs > start {
+                    return words[index + 1].timeMs
                 }
                 if let nextLineTimeMs, nextLineTimeMs > start { return nextLineTimeMs }
                 return start + 650
             }()
-            let progress = min(max(Double(playbackPositionMs - start) / Double(max(end - start, 1)), 0), 1)
-            guard progress > 0 else { continue }
-
-            let boxes = cachedWordBoxes[wordIndex]
-            let totalWidth = boxes.reduce(CGFloat.zero) { $0 + $1.rect.width }
-            guard totalWidth > 0 else { continue }
-            var remaining = totalWidth * progress
-            for box in boxes {
-                let width = box.rect.width
-                guard width > 0, remaining > 0 else { break }
-                let revealed = min(width, remaining)
-                if progress >= 1 {
-                    completedPath.addRect(box.rect)
-                } else {
-                    let featherWidth = min(revealed, min(14, max(4, width * 0.3)))
-                    let solidWidth = max(revealed - featherWidth, 0)
-                    if solidWidth > 0 {
-                        let solidRect = CGRect(
-                            x: box.rightToLeft ? box.rect.maxX - solidWidth : box.rect.minX,
-                            y: box.rect.minY,
-                            width: solidWidth,
-                            height: box.rect.height
-                        )
-                        activePath.addRect(solidRect)
-                    }
-                    let featherRect = CGRect(
-                        x: box.rightToLeft ? box.rect.maxX - revealed : box.rect.minX + solidWidth,
-                        y: box.rect.minY,
-                        width: featherWidth,
-                        height: box.rect.height
-                    )
-                    featherStrips.append((featherRect, box.rightToLeft))
-                }
-                remaining -= revealed
+            let color: UIColor
+            if positionMs >= end {
+                color = completedColor
+            } else if positionMs >= start {
+                color = activeColor
+            } else {
+                color = pendingColor
             }
-            if progress >= 1 {
-                // The entire word has completed; it remains brightly painted.
-                for box in boxes { completedPath.addRect(box.rect) }
-            }
-        }
-
-        if !completedPath.isEmpty {
-            context.saveGState()
-            context.addPath(completedPath)
-            context.clip()
-            CTFrameDraw(completedFrame, context)
-            context.restoreGState()
-        }
-        if !activePath.isEmpty {
-            context.saveGState()
-            context.addPath(activePath)
-            context.clip()
-            CTFrameDraw(activeFrame, context)
-            context.restoreGState()
-        }
-        // Feather only the moving edge. A short alpha ramp removes the hard
-        // character-by-character boundary while keeping completed text crisp.
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
-        let gradient = CGGradient(
-            colorsSpace: colorSpace,
-            colors: [UIColor.white.cgColor, UIColor.clear.cgColor] as CFArray,
-            locations: [0, 1]
-        )
-        if let gradient {
-            for strip in featherStrips {
-                let rect = strip.rect
-                context.saveGState()
-                context.clip(to: rect)
-                context.beginTransparencyLayer(auxiliaryInfo: nil)
-                CTFrameDraw(activeFrame, context)
-                context.setBlendMode(.destinationIn)
-                let start = CGPoint(x: strip.rightToLeft ? rect.maxX : rect.minX, y: rect.midY)
-                let end = CGPoint(x: strip.rightToLeft ? rect.minX : rect.maxX, y: rect.midY)
-                context.drawLinearGradient(gradient, start: start, end: end, options: [])
-                context.endTransparencyLayer()
-                context.restoreGState()
-            }
-        }
-        context.restoreGState()
-    }
-
-    private func lineOrigins(for frame: CTFrame, count: Int) -> [CGPoint] {
-        guard count > 0 else { return [] }
-        var origins = Array(repeating: CGPoint.zero, count: count)
-        CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
-        return origins
-    }
-
-    private func segmentBoxes(
-        range: NSRange,
-        lines: [CTLine],
-        origins: [CGPoint]
-    ) -> [(rect: CGRect, rightToLeft: Bool)] {
-        var result: [(CGRect, Bool)] = []
-        let rangeEnd = NSMaxRange(range)
-        for (index, line) in lines.enumerated() {
-            let lineRange = CTLineGetStringRange(line)
-            let lineStart = lineRange.location
-            let lineEnd = lineStart + lineRange.length
-            let lower = max(range.location, lineStart)
-            let upper = min(rangeEnd, lineEnd)
-            guard upper > lower, origins.indices.contains(index) else { continue }
-
-            let first = CTLineGetOffsetForStringIndex(line, lower, nil)
-            let last = CTLineGetOffsetForStringIndex(line, upper, nil)
-            var ascent: CGFloat = 0
-            var descent: CGFloat = 0
-            let lineWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
-            let left = min(first, last)
-            let right = max(first, last)
-            let origin = origins[index]
-            let height = max(ascent + descent, font.lineHeight)
-            let top = origin.y - descent
-            let rect = CGRect(x: left, y: top, width: min(right - left, lineWidth), height: height)
-            result.append((rect, last < first))
+            result = result + Text(word.text).foregroundColor(Color(uiColor: color))
         }
         return result
+    }
+
+    var body: some View {
+        renderedText
+            .font(Font(font))
+            .tracking(tracking)
+            .multilineTextAlignment(alignment == .right ? .trailing : .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(text)
     }
 }
