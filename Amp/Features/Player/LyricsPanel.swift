@@ -779,6 +779,7 @@ private final class CoreTextLyricDrawingView: UIView {
     private var cachedTextKey = ""
     private var cachedMeasureKey = ""
     private var cachedMeasuredSize = CGSize.zero
+    private var cachedWordBoxes: [[(rect: CGRect, rightToLeft: Bool)]] = []
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -805,7 +806,7 @@ private final class CoreTextLyricDrawingView: UIView {
         completedColor: UIColor,
         activeColor: UIColor
     ) {
-        let key = "\(text)|\(font)|\(tracking)|\(alignment.rawValue)|\(bounds.width)|\(pendingColor.hash)|\(completedColor.hash)|\(activeColor.hash)"
+        let key = "\(text)|\(words.map(\.text).joined(separator: "\\u{1F}"))|\(font)|\(tracking)|\(alignment.rawValue)|\(bounds.width)|\(pendingColor.hash)|\(completedColor.hash)|\(activeColor.hash)"
         let layoutChanged = key != cachedTextKey
         updateClock(reportedPositionMs: positionMs, playing: isPlaying)
         self.lyricText = text
@@ -943,6 +944,25 @@ private final class CoreTextLyricDrawingView: UIView {
         pendingFrame = makeFrame(color: pendingColor, width: width, height: height)
         completedFrame = makeFrame(color: completedColor, width: width, height: height)
         activeFrame = makeFrame(color: activeColor, width: width, height: height)
+
+        // Cache each timed word's Core Text geometry. Display-link frames then only
+        // update progress and clip paths; they do not reshape or remeasure the lyric.
+        let lines = CTFrameGetLines(pendingFrame!) as! [CTLine]
+        let origins = lineOrigins(for: pendingFrame!, count: lines.count)
+        let string = lyricText as NSString
+        var searchLocation = 0
+        cachedWordBoxes = words.map { word in
+            let needle = word.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !needle.isEmpty, searchLocation <= string.length else { return [] }
+            let searchRange = NSRange(location: searchLocation, length: string.length - searchLocation)
+            var range = string.range(of: needle, options: [], range: searchRange)
+            if range.location == NSNotFound {
+                range = string.range(of: word.text, options: [], range: searchRange)
+            }
+            guard range.location != NSNotFound else { return [] }
+            searchLocation = NSMaxRange(range)
+            return segmentBoxes(range: range, lines: lines, origins: origins)
+        }
     }
 
     override func draw(_ rect: CGRect) {
@@ -959,24 +979,10 @@ private final class CoreTextLyricDrawingView: UIView {
 
         let completedPath = CGMutablePath()
         let activePath = CGMutablePath()
-        let lines = CTFrameGetLines(pendingFrame) as! [CTLine]
-        let origins = lineOrigins(for: pendingFrame, count: lines.count)
-        let string = lyricText as NSString
         let playbackPositionMs = currentPositionMs()
-        var searchLocation = 0
 
         for (wordIndex, word) in words.enumerated() {
-            let needle = word.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !needle.isEmpty, searchLocation <= string.length else { continue }
-            let searchRange = NSRange(location: searchLocation, length: string.length - searchLocation)
-            var range = string.range(of: needle, options: [], range: searchRange)
-            if range.location == NSNotFound {
-                // Enhanced LRC can retain spacing in a timed token; try its untrimmed form too.
-                range = string.range(of: word.text, options: [], range: searchRange)
-            }
-            guard range.location != NSNotFound else { continue }
-            searchLocation = NSMaxRange(range)
-
+            guard cachedWordBoxes.indices.contains(wordIndex) else { continue }
             let start = word.timeMs
             let end: Int64 = {
                 if wordIndex + 1 < words.count, words[wordIndex + 1].timeMs > start {
@@ -988,11 +994,7 @@ private final class CoreTextLyricDrawingView: UIView {
             let progress = min(max(Double(playbackPositionMs - start) / Double(max(end - start, 1)), 0), 1)
             guard progress > 0 else { continue }
 
-            let boxes = segmentBoxes(
-                range: range,
-                lines: lines,
-                origins: origins
-            )
+            let boxes = cachedWordBoxes[wordIndex]
             let totalWidth = boxes.reduce(CGFloat.zero) { $0 + $1.rect.width }
             guard totalWidth > 0 else { continue }
             var remaining = totalWidth * progress
