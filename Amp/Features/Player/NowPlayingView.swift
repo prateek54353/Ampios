@@ -1550,9 +1550,9 @@ private struct PlayerEqualizerView: View {
                     .tracking(1.4).foregroundStyle(mutedInk)
                 HStack(spacing: 7) {
                     Circle().fill(settings.isEqEnabled ? ink : Color.gray).frame(width: 7, height: 7)
-                    Text(settings.isEqEnabled ? "ACTIVE / LIVE" : "BYPASSED")
+                    Text(appSettings.bitPerfectMode ? "DIRECT OUTPUT / BYPASSED" : (settings.isEqEnabled ? "ACTIVE / LIVE" : "BYPASSED"))
                         .font(.system(size: 13, weight: .black, design: .monospaced))
-                        .foregroundStyle(settings.isEqEnabled ? ink : .gray)
+                        .foregroundStyle(settings.isEqEnabled && !appSettings.bitPerfectMode ? ink : .gray)
                 }
             }
             Spacer()
@@ -1637,7 +1637,7 @@ private struct PlayerEqualizerView: View {
             HStack {
                 sectionTitle("02", "FREQUENCY RESPONSE")
                 Spacer()
-                Text(settings.isEqEnabled ? "LIVE DSP" : "BYPASS")
+                Text(appSettings.bitPerfectMode ? "DIRECT OUTPUT" : (settings.isEqEnabled ? "LIVE DSP" : "BYPASS"))
                     .font(.system(size: 9, weight: .black, design: .monospaced))
                     .foregroundStyle(settings.isEqEnabled ? ink : .gray)
             }
