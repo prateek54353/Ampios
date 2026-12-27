@@ -858,7 +858,7 @@ private final class CoreTextLyricDrawingView: UIView {
     }
 
     private func syncDisplayLink() {
-        if isPlaying {
+        if isPlaying && window != nil {
             guard displayLink == nil else { return }
             let link = CADisplayLink(target: self, selector: #selector(displayTick(_:)))
             link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 60)
@@ -873,6 +873,11 @@ private final class CoreTextLyricDrawingView: UIView {
     @objc private func displayTick(_ link: CADisplayLink) {
         guard isPlaying else { return }
         setNeedsDisplay()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        syncDisplayLink()
     }
 
     override func layoutSubviews() {
