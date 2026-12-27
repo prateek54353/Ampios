@@ -11,6 +11,15 @@ struct LyricLine: Equatable, Sendable {
     let timeMs: Int64
     let text: String
     var words: [LyricWord]?
+    /// Vocalist lane parsed from an optional v1:/v2: prefix.
+    let vocalist: Int?
+
+    init(timeMs: Int64, text: String, words: [LyricWord]? = nil, vocalist: Int? = nil) {
+        self.timeMs = timeMs
+        self.text = text
+        self.words = words
+        self.vocalist = vocalist
+    }
 }
 
 /// Lyrics as the file provides them: timed (LRC) or plain text.
@@ -84,11 +93,18 @@ enum LyricsParser {
                 rest = rest.substring16(from: match.range.location + match.range.length)
             }
             if stamps.isEmpty { continue }
+            // v1/v2 are vocalist lanes, not words to display. Preserve the lane so the
+            // renderer can align vocalist 1 left and vocalist 2 right.
+            let vocalistTag = Regex16(#"(?i)^v([12]):\\s*"#).firstMatch(in: rest)
+            let vocalist = vocalistTag.flatMap { Int($0.group(1, in: rest)) }
+            if let vocalistTag {
+                rest = rest.substring16(from: vocalistTag.range.location + vocalistTag.range.length)
+            }
             for stamp in stamps {
                 let lineTimeMs = max(stamp - offset, 0)
                 let words = parseWords(rest, lineTimeMs: lineTimeMs, offset: offset)
                 let content = words.map { $0.map(\.text).joined().trimmed } ?? rest.trimmed
-                synced.append(LyricLine(timeMs: lineTimeMs, text: content, words: words))
+                synced.append(LyricLine(timeMs: lineTimeMs, text: content, words: words, vocalist: vocalist))
             }
         }
         if !synced.isEmpty { return .synced(stableSorted(synced) { $0.timeMs < $1.timeMs }) }
