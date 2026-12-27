@@ -183,8 +183,8 @@ final class EqTests: XCTestCase {
         let data = try! JSONEncoder().encode(settings)
         let decoded = try! JSONDecoder().decode(SoundSettings.self, from: data).repaired()
         XCTAssertEqual(.smartGraphic, decoded.customPresets[0].mode)
-        XCTAssertEqual(3, decoded.customPresets[0].bassDb)
-        XCTAssertEqual(-2, decoded.customPresets[0].trebleDb)
+        XCTAssertEqual(3, decoded.customPresets[0].bassDb ?? 0)
+        XCTAssertEqual(-2, decoded.customPresets[0].trebleDb ?? 0)
     }
 
     func testKernelLeavesFlatAudioUntouchedAndFiltersBoostedAudio() {
