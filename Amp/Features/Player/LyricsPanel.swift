@@ -1,4 +1,6 @@
 import SwiftUI
+import CoreText
+import UIKit
 
 /// The playing song's lyrics: synced lines follow the music (the current line bright, its words lit
 /// as they are sung when the lyrics time them), a tap on a line seeks to it; plain lyrics scroll.
