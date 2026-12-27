@@ -31,6 +31,7 @@ struct NowPlayingView: View {
     @State private var marksRevision = 0
     @State private var showsVisualizer = false
     @State private var showsAudioDetails = false
+    @State private var showsEqualizer = false
     @State private var showsSleepTimer = false
     @State private var showsOptionsCard = false
     @AppStorage("player.technicalBadgeMode") private var technicalBadgeMode = 0
@@ -250,6 +251,10 @@ struct NowPlayingView: View {
             AudioDetailsView()
                 .environment(\.palette, nowPlayingSheetPalette)
                 .preferredColorScheme(themeScheme)
+        }
+        .fullScreenCover(isPresented: $showsEqualizer) {
+            PlayerEqualizerView()
+                .preferredColorScheme(.dark)
         }
         .fullScreenCover(isPresented: $showsVisualizer) { VisualizerView().preferredColorScheme(themeScheme) }
     }
@@ -548,10 +553,10 @@ struct NowPlayingView: View {
                 .frame(width: 48, height: 48)
                 .accessibilityLabel(L("Audio output"))
         case .eqToggle:
-            ToggleIcon(systemImage: "slider.vertical.3", active: sound.settings.isEqEnabled, iconWidth: iconWidth) {
-                sound.setEqEnabled(!sound.settings.isEqEnabled)
+            ToggleIcon(systemImage: "slider.vertical.3", active: showsEqualizer || sound.settings.isEqEnabled, iconWidth: iconWidth) {
+                showsEqualizer = true
             }
-            .accessibilityLabel(L("Equalizer"))
+            .accessibilityLabel(L("Open equalizer"))
         case .sleepTimer:
             sleepTimerButton(iconWidth: iconWidth)
         }
@@ -1454,4 +1459,402 @@ private struct AirPlayRouteButton: UIViewRepresentable {
         view.tintColor = UIColor(tint)
         view.activeTintColor = UIColor(activeTint)
     }
+}
+
+
+// Full-screen player EQ. The signal path and persistence are shared with Settings' equalizer;
+// this view is a player-native, pixel-console control surface rather than a second DSP.
+private struct PlayerEqualizerView: View {
+    @Environment(SoundStore.self) private var sound
+    @Environment(\\.dismiss) private var dismiss
+    @State private var showingSavePreset = false
+    @State private var presetName = ""
+
+    private let ink = Color(red: 0.78, green: 1.0, blue: 0.30)
+    private let mutedInk = Color(red: 0.35, green: 0.48, blue: 0.20)
+    private let panel = Color(red: 0.055, green: 0.075, blue: 0.045)
+
+    private var settings: SoundSettings { sound.settings }
+    private var selectedIndex: Int { settings.selectedBandIndex.clamped(0, settings.activeBandCount - 1) }
+    private var selectedBand: BandConfig { settings.bands[selectedIndex] }
+
+    var body: some View {
+        ZStack {
+            Color(red: 0.018, green: 0.026, blue: 0.018).ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    header
+                    powerPanel
+                    presetPanel
+                    responsePanel
+                    bandPanel
+                    selectedBandPanel
+                    footer
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
+                .padding(.bottom, 36)
+                .frame(maxWidth: 680)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .preferredColorScheme(.dark)
+        .alert("SAVE PRESET", isPresented: $showingSavePreset) {
+            TextField("Preset name", text: $presetName)
+            Button("CANCEL", role: .cancel) { presetName = "" }
+            Button("SAVE") {
+                sound.saveCustomPreset(presetName)
+                presetName = ""
+            }
+        } message: {
+            Text("Store the current eight-band profile.")
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("AMP // SOUND LAB")
+                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                    .tracking(2.2)
+                    .foregroundStyle(ink)
+                Text("EQUALIZER")
+                    .font(.system(size: 30, weight: .black, design: .monospaced))
+                    .tracking(-1.5)
+                    .foregroundStyle(.white)
+                Text("8-BAND DIGITAL TONE CONTROL")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundStyle(mutedInk)
+            }
+            Spacer()
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 14, weight: .black))
+                    .foregroundStyle(ink)
+                    .frame(width: 42, height: 42)
+                    .background(ink.opacity(0.10))
+                    .overlay(Rectangle().stroke(ink.opacity(0.5), lineWidth: 1))
+            }
+            .accessibilityLabel("Close equalizer")
+        }
+        .padding(.bottom, 2)
+    }
+
+    private var powerPanel: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("PROCESSOR")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(1.4).foregroundStyle(mutedInk)
+                HStack(spacing: 7) {
+                    Circle().fill(settings.isEqEnabled ? ink : Color.gray).frame(width: 7, height: 7)
+                    Text(settings.isEqEnabled ? "ACTIVE / LIVE" : "BYPASSED")
+                        .font(.system(size: 13, weight: .black, design: .monospaced))
+                        .foregroundStyle(settings.isEqEnabled ? ink : .gray)
+                }
+            }
+            Spacer()
+            Button { sound.setEqEnabled(!settings.isEqEnabled) } label: {
+                Text(settings.isEqEnabled ? "POWER ON" : "POWER OFF")
+                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                    .tracking(1)
+                    .foregroundStyle(settings.isEqEnabled ? Color.black : ink)
+                    .padding(.horizontal, 14).padding(.vertical, 11)
+                    .background(settings.isEqEnabled ? ink : ink.opacity(0.08))
+                    .overlay(Rectangle().stroke(ink, lineWidth: 1))
+            }
+            .accessibilityIdentifier("playerEqualizerPower")
+        }
+        .padding(14)
+        .background(panel)
+        .overlay(Rectangle().stroke(ink.opacity(0.35), lineWidth: 1))
+    }
+
+    private var presetPanel: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            sectionTitle("01", "PROFILE MEMORY")
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(settings.allPresets) { preset in
+                        Button {
+                            sound.applyPreset(preset.id)
+                        } label: {
+                            if preset.id == settings.activePresetId {
+                                Label(preset.name, systemImage: "checkmark")
+                            } else {
+                                Text(preset.name)
+                            }
+                        }
+                    }
+                    if !settings.customPresets.isEmpty {
+                        Menu("DELETE CUSTOM") {
+                            ForEach(settings.customPresets) { preset in
+                                Button(preset.name, role: .destructive) {
+                                    sound.deleteCustomPreset(preset.id)
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    HStack {
+                        Text(settings.allPresets.first(where: { $0.id == settings.activePresetId })?.name.uppercased() ?? "CUSTOM")
+                            .lineLimit(1)
+                        Spacer()
+                        Image(systemName: "chevron.down")
+                    }
+                    .font(.system(size: 11, weight: .black, design: .monospaced))
+                    .foregroundStyle(ink)
+                    .padding(12)
+                    .background(panel)
+                    .overlay(Rectangle().stroke(ink.opacity(0.45), lineWidth: 1))
+                }
+                Button { showingSavePreset = true } label: {
+                    Image(systemName: "square.and.arrow.down")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(ink)
+                        .frame(width: 42, height: 42)
+                        .background(ink.opacity(0.08))
+                        .overlay(Rectangle().stroke(ink.opacity(0.45), lineWidth: 1))
+                }
+                .accessibilityLabel("Save custom equalizer preset")
+                Button { sound.resetToFlat() } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(ink)
+                        .frame(width: 42, height: 42)
+                        .background(ink.opacity(0.08))
+                        .overlay(Rectangle().stroke(ink.opacity(0.45), lineWidth: 1))
+                }
+                .accessibilityLabel("Reset equalizer to flat")
+            }
+        }
+    }
+
+    private var responsePanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                sectionTitle("02", "FREQUENCY RESPONSE")
+                Spacer()
+                Text(settings.isEqEnabled ? "LIVE DSP" : "BYPASS")
+                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                    .foregroundStyle(settings.isEqEnabled ? ink : .gray)
+            }
+            PlayerPixelResponse(settings: settings, tint: ink, muted: mutedInk)
+                .frame(height: 150)
+                .padding(10)
+                .background(panel)
+                .overlay(Rectangle().stroke(ink.opacity(0.35), lineWidth: 1))
+            HStack {
+                Text("20 HZ")
+                Spacer()
+                Text("1 KHZ")
+                Spacer()
+                Text("18 KHZ")
+            }
+            .font(.system(size: 8, weight: .bold, design: .monospaced))
+            .foregroundStyle(mutedInk)
+        }
+    }
+
+    private var bandPanel: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                sectionTitle("03", "BAND MATRIX")
+                Spacer()
+                Text("\(settings.activeBandCount) / 8 ACTIVE")
+                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                    .foregroundStyle(ink)
+            }
+            Stepper(value: Binding(
+                get: { settings.activeBandCount },
+                set: { sound.setActiveBandCount($0) }
+            ), in: Equalizer.minBandCount...Equalizer.bandCount) {
+                Text("ACTIVE CHANNELS")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(mutedInk)
+            }
+            .tint(ink)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(0..<settings.activeBandCount, id: \\.self) { index in
+                    let band = settings.bands[index]
+                    let selected = index == selectedIndex
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack {
+                            Text(String(format: "CH %02d", index + 1))
+                            Spacer()
+                            Text((band.gainDb > 0 ? "+" : "") + String(format: "%.1f", band.gainDb))
+                        }
+                        .font(.system(size: 10, weight: .black, design: .monospaced))
+                        .foregroundStyle(selected ? ink : .white.opacity(0.72))
+                        HStack(spacing: 3) {
+                            ForEach(0..<15, id: \\.self) { cell in
+                                Rectangle()
+                                    .fill(Float(cell) < (band.gainDb + 15) / 2 ? ink : mutedInk.opacity(0.25))
+                                    .frame(height: 9)
+                            }
+                        }
+                        Slider(value: Binding(
+                            get: { settings.bands[index].gainDb },
+                            set: { sound.setBandGain(index, $0) }
+                        ), in: Equalizer.minGainDb...Equalizer.maxGainDb, step: 0.5)
+                        .tint(selected ? ink : mutedInk)
+                        HStack {
+                            Text(playerEqFrequency(band.frequencyHz))
+                            Spacer()
+                            Text(band.filterType == .peaking ? "BELL" : "SHELF")
+                        }
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .foregroundStyle(mutedInk)
+                    }
+                    .padding(10)
+                    .background(selected ? ink.opacity(0.10) : panel)
+                    .overlay(Rectangle().stroke(selected ? ink : ink.opacity(0.22), lineWidth: selected ? 1.5 : 1))
+                    .contentShape(Rectangle())
+                    .onTapGesture { sound.setSelectedBandIndex(index) }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("Equalizer band \(index + 1)")
+                }
+            }
+            Text("TAP A CHANNEL TO EDIT ITS FREQUENCY, Q AND FILTER.")
+                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                .foregroundStyle(mutedInk)
+        }
+        .disabled(!settings.isEqEnabled)
+        .opacity(settings.isEqEnabled ? 1 : 0.45)
+    }
+
+    private var selectedBandPanel: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            sectionTitle("04", "CHANNEL \(selectedIndex + 1) / PARAMETERS")
+            HStack {
+                Text("CENTER FREQUENCY")
+                Spacer()
+                Text(playerEqFrequency(selectedBand.frequencyHz)).foregroundStyle(ink)
+            }
+            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            Slider(value: Binding(
+                get: { log10(settings.bands[selectedIndex].frequencyHz) },
+                set: { sound.setBandFrequency(selectedIndex, pow(10, $0)) }
+            ), in: log10(Equalizer.minFreqHz)...log10(Equalizer.maxFreqHz))
+            .tint(ink)
+            HStack {
+                Text("GAIN")
+                Spacer()
+                Text(String(format: "%+.1f DB", selectedBand.gainDb)).foregroundStyle(ink)
+            }
+            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            Slider(value: Binding(
+                get: { settings.bands[selectedIndex].gainDb },
+                set: { sound.setBandGain(selectedIndex, $0) }
+            ), in: Equalizer.minGainDb...Equalizer.maxGainDb)
+            .tint(ink)
+            HStack {
+                Text("Q / BANDWIDTH")
+                Spacer()
+                Text(String(format: "%.2f", selectedBand.q)).foregroundStyle(ink)
+            }
+            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            Slider(value: Binding(
+                get: { settings.bands[selectedIndex].q },
+                set: { sound.setBandQ(selectedIndex, $0) }
+            ), in: Equalizer.minQ...Equalizer.maxQ)
+            .tint(ink)
+            if selectedIndex == 0 || selectedIndex == settings.activeBandCount - 1 {
+                Picker("FILTER", selection: Binding(
+                    get: { selectedBand.filterType == .peaking ? 0 : 1 },
+                    set: { sound.setFilterType(selectedIndex, $0 == 0 ? .peaking : (selectedIndex == 0 ? .lowShelf : .highShelf)) }
+                )) {
+                    Text("BELL").tag(0)
+                    Text("SHELF").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .tint(ink)
+            } else {
+                Text("FILTER TYPE  /  PEAKING BELL")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(mutedInk)
+            }
+        }
+        .font(.system(size: 10, weight: .bold, design: .monospaced))
+        .foregroundStyle(.white.opacity(0.8))
+        .padding(14)
+        .background(panel)
+        .overlay(Rectangle().stroke(ink.opacity(0.35), lineWidth: 1))
+        .disabled(!settings.isEqEnabled)
+        .opacity(settings.isEqEnabled ? 1 : 0.45)
+    }
+
+    private var footer: some View {
+        HStack {
+            Text("AMP DSP // BIQUAD IIR")
+            Spacer()
+            Text("48K / 24-BIT READY")
+        }
+        .font(.system(size: 8, weight: .black, design: .monospaced))
+        .tracking(1)
+        .foregroundStyle(mutedInk)
+        .padding(.top, 2)
+    }
+
+    private func sectionTitle(_ number: String, _ title: String) -> some View {
+        HStack(spacing: 8) {
+            Text(number)
+                .foregroundStyle(Color.black)
+                .padding(.horizontal, 5).padding(.vertical, 3)
+                .background(ink)
+            Text(title).foregroundStyle(ink)
+        }
+        .font(.system(size: 10, weight: .black, design: .monospaced))
+        .tracking(1.1)
+    }
+}
+
+private struct PlayerPixelResponse: View {
+    let settings: SoundSettings
+    let tint: Color
+    let muted: Color
+
+    private let frequencies: [Float] = (0..<96).map { index in
+        pow(10, log10(Equalizer.minFreqHz) + Float(index) / 95 * (log10(Equalizer.maxFreqHz) - log10(Equalizer.minFreqHz)))
+    }
+
+    var body: some View {
+        let response = EqKernel.response(of: settings, at: frequencies)
+        GeometryReader { geometry in
+            Canvas { context, size in
+                let cell: CGFloat = 4
+                let columns = Int(size.width / cell)
+                let rows = Int(size.height / cell)
+                for row in 0...rows {
+                    for column in 0...columns {
+                        let rect = CGRect(x: CGFloat(column) * cell, y: CGFloat(row) * cell, width: 1, height: 1)
+                        context.fill(Path(rect), with: .color(muted.opacity(0.18)))
+                    }
+                }
+                for db in [-12.0, -6.0, 0.0, 6.0, 12.0] {
+                    let y = CGFloat((15 - db) / 30) * size.height
+                    var grid = Path()
+                    grid.move(to: CGPoint(x: 0, y: y))
+                    grid.addLine(to: CGPoint(x: size.width, y: y))
+                    context.stroke(grid, with: .color(muted.opacity(db == 0 ? 0.75 : 0.28)), lineWidth: 1)
+                }
+                var curve = Path()
+                for index in response.indices {
+                    let x = CGFloat(index) / CGFloat(max(response.count - 1, 1)) * size.width
+                    let y = CGFloat((15 - response[index].clamped(-15, 15)) / 30) * size.height
+                    let point = CGPoint(x: (x / 4).rounded(.down) * 4, y: (y / 4).rounded(.down) * 4)
+                    if index == 0 { curve.move(to: point) } else { curve.addLine(to: point) }
+                }
+                context.stroke(curve, with: .color(settings.isEqEnabled ? tint : muted), style: StrokeStyle(lineWidth: 3, lineCap: .square, lineJoin: .miter))
+            }
+        }
+        .accessibilityLabel("Equalizer frequency response graph")
+    }
+}
+
+private func playerEqFrequency(_ hz: Float) -> String {
+    if hz >= 1000 { return String(format: "%.1f KHZ", hz / 1000) }
+    return String(format: "%.0f HZ", hz)
 }
