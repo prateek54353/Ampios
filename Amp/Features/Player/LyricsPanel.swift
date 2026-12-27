@@ -571,8 +571,10 @@ struct SyncedLyricsView: View {
 
     var body: some View {
         let wordTimed = lines.contains { !($0.words?.isEmpty ?? true) }
-        let wantsSmoothSweep = (wordTimed || immersive) && budget.allowsDecorativeMotion && !reduceMotion
-        let interval = wantsSmoothSweep ? 0.14 : 0.25
+        // Never invent a word sweep from line timestamps. Smooth updates are only useful when
+        // the source actually provides enhanced-LRC word timestamps.
+        let wantsWordAnimation = wordTimed && budget.allowsDecorativeMotion && !reduceMotion
+        let interval = wantsWordAnimation ? 0.10 : 0.25
         TimelineView(.animation(minimumInterval: interval,
                                 paused: !player.state.isPlaying || !visible || scenePhase != .active || playerInMotion)) { _ in
             let position = LyricsTimingPreferences.lyricsPosition(playbackMs: player.currentPositionMs(), offsetMs: offsetMs)
@@ -636,26 +638,6 @@ struct SyncedLyricsView: View {
         return index == sung ? palette.primary : palette.onSurfaceVariant
     }
 
-    private func immersiveLineSweep(_ text: String, index: Int, position: Int64) -> Text {
-        guard !reduceMotion, budget.allowsDecorativeMotion else {
-            return Text(text).foregroundColor(.white)
-        }
-        let tokens = text.split(separator: " ", omittingEmptySubsequences: false)
-        guard tokens.count > 1 else {
-            return Text(text).foregroundColor(.white)
-        }
-        let startMs = lines[index].timeMs
-        let nextMs: Int64 = index + 1 < lines.count ? lines[index + 1].timeMs : (startMs + 4_000)
-        let duration = max(min(nextMs - startMs, 9_000), 1_200)
-        let progress = min(max(Double(position - startMs) / Double(duration), 0), 1)
-        let litCount = min(Int(ceil(progress * Double(tokens.count))), tokens.count)
-        return tokens.enumerated().reduce(Text("")) { acc, pair in
-            let suffix = pair.offset == tokens.count - 1 ? "" : " "
-            let color: Color = pair.offset < litCount ? .white : Color.white.opacity(0.55)
-            return acc + Text(String(pair.element) + suffix).foregroundColor(color)
-        }
-    }
-
     private func lineText(_ line: LyricLine, index: Int, current: Int, position: Int64) -> some View {
         let isCurrent = index == current
         let distance = abs(index - current)
@@ -665,10 +647,30 @@ struct SyncedLyricsView: View {
         if isCurrent, let words = line.words {
             let sung = lyrics.wordAt(line: index, position)
             styled = words.enumerated().reduce(Text("")) { acc, item in
-                acc + Text(item.element.text).foregroundColor(wordColor(item.offset, sung: sung))
+                let word = item.element
+                let characters = Array(word.text)
+                let endMs: Int64 = {
+                    if item.offset + 1 < words.count { return words[item.offset + 1].timeMs }
+                    if index + 1 < lines.count { return lines[index + 1].timeMs }
+                    return word.timeMs + 650
+                }()
+                let progress = min(max(Double(position - word.timeMs) / Double(max(endMs - word.timeMs, 1)), 0), 1)
+                let visibleCount: Int
+                if item.offset < sung { visibleCount = characters.count }
+                else if item.offset == sung && sung >= 0 {
+                    visibleCount = min(characters.count, max(1, Int(ceil(progress * Double(characters.count)))))
+                } else { visibleCount = 0 }
+                let letters = characters.enumerated().reduce(Text("")) { letterText, character in
+                    letterText + Text(String(character.element)).foregroundColor(
+                        character.offset < visibleCount ? wordColor(item.offset, sung: sung) : wordColor(words.count, sung: sung)
+                    )
+                }
+                return acc + letters
             }
         } else if isCurrent {
-            styled = immersive ? immersiveLineSweep(text, index: index, position: position) : base.foregroundColor(palette.onSurface)
+            // Line-synced lyrics highlight the line only. Letter/word progression is reserved
+            // for sources that provide actual word timestamps.
+            styled = base.foregroundColor(immersive ? .white : palette.onSurface)
         } else if immersive {
             let opacity: Double
             if index == current - 1 { opacity = 0.28 }
@@ -694,11 +696,14 @@ struct SyncedLyricsView: View {
             if distance == 2 { return 1.0 }
             return 1.8
         }()
-        return VStack(alignment: .leading, spacing: compact ? 2 : 5) {
+        let vocalistAlignment: HorizontalAlignment = line.vocalist == 2 ? .trailing : .leading
+        let vocalistFrameAlignment: Alignment = line.vocalist == 2 ? .trailing : .leading
+        return VStack(alignment: vocalistAlignment, spacing: compact ? 2 : 5) {
             styled
                 .font(compact ? .headline : (immersive ? .system(size: 30, weight: .bold) : .title2.weight(.bold)))
                 .tracking(immersive ? -0.4 : 0)
                 .lineSpacing(immersive ? 1 : 0)
+                .multilineTextAlignment(line.vocalist == 2 ? .trailing : .leading)
             if let translated = translations[index], !line.text.isEmpty {
                 Text(translated)
                     .font(compact ? .subheadline.weight(.medium) : (immersive ? .system(size: 18, weight: .medium) : .callout.weight(.medium)))
@@ -706,8 +711,9 @@ struct SyncedLyricsView: View {
                     .lineSpacing(immersive ? 1 : 0)
             }
         }
+        .frame(maxWidth: .infinity, alignment: vocalistFrameAlignment)
         .blur(radius: lineBlur)
-        .scaleEffect(isCurrent || compact || immersive ? 1 : 0.96, anchor: .leading)
+        .scaleEffect(isCurrent || compact || immersive ? 1 : 0.96, anchor: vocalistFrameAlignment)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: isCurrent)
     }
 }
