@@ -39,14 +39,14 @@ jobs:
         id: setup
         with:
           cache-suffix: simulator-debug
-      - name: Compile app for iOS Simulator (no IPA)
+      - name: Compile app for physical iOS device target (no IPA)
         run: |
           set -o pipefail
           if ! xcodebuild build \
             -project Amp.xcodeproj \
             -scheme Amp \
             -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
             -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGNING_ALLOWED=NO \
@@ -64,7 +64,7 @@ jobs:
           PY
             exit 1
           fi
-          echo 'Simulator compile succeeded. No IPA was packaged.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Physical-device target compile succeeded. No IPA was packaged.' >> "$GITHUB_STEP_SUMMARY"
       - name: Save compiled products and module caches
         if: steps.setup.outputs.build-cache-hit != 'true' && success()
         uses: actions/cache/save@v4
