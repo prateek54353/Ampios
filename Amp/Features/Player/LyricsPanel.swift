@@ -570,13 +570,9 @@ struct SyncedLyricsView: View {
     @State private var visible = true
 
     var body: some View {
-        let wordTimed = lines.contains { !($0.words?.isEmpty ?? true) }
-        // Never invent a word sweep from line timestamps. Smooth updates are only useful when
-        // the source actually provides enhanced-LRC word timestamps.
-        let wantsWordAnimation = wordTimed && budget.allowsDecorativeMotion && !reduceMotion
-        // Drive lyric rendering from the same interpolated display clock used by the player UI.
-        // Sampling at display cadence avoids the visible 10/4 Hz stepping of the old lyric clock.
-        let interval = wantsWordAnimation ? (1.0 / 60.0) : (1.0 / 30.0)
+        // The list only needs to reconsider its active line at 30 Hz. Each word renderer owns
+        // a separate display-link clock and paints at the display's native refresh cadence.
+        let interval = 1.0 / 30.0
         TimelineView(.animation(minimumInterval: interval,
                                 paused: !player.state.isPlaying || !visible || scenePhase != .active || playerInMotion)) { _ in
             let position = LyricsTimingPreferences.lyricsPosition(playbackMs: player.displayPositionMs(), offsetMs: offsetMs)
@@ -683,6 +679,7 @@ struct SyncedLyricsView: View {
                     text: text,
                     words: words,
                     positionMs: position,
+                    isPlaying: player.state.isPlaying && visible && scenePhase == .active && !playerInMotion,
                     nextLineTimeMs: lines.indices.contains(index + 1) ? lines[index + 1].timeMs : nil,
                     font: font,
                     tracking: immersive ? -0.4 : 0,
@@ -721,6 +718,7 @@ private struct SyncedLyricWordText: UIViewRepresentable {
     let text: String
     let words: [LyricWord]
     let positionMs: Int64
+    let isPlaying: Bool
     let nextLineTimeMs: Int64?
     let font: UIFont
     let tracking: CGFloat
@@ -738,6 +736,7 @@ private struct SyncedLyricWordText: UIViewRepresentable {
             text: text,
             words: words,
             positionMs: positionMs,
+            isPlaying: isPlaying,
             nextLineTimeMs: nextLineTimeMs,
             font: font,
             tracking: tracking,
@@ -756,7 +755,12 @@ private struct SyncedLyricWordText: UIViewRepresentable {
 private final class CoreTextLyricDrawingView: UIView {
     private var lyricText = ""
     private var words: [LyricWord] = []
-    private var positionMs: Int64 = 0
+    private var reportedPositionMs: Int64 = 0
+    private var isPlaying = false
+    private var anchorPositionMs: Double = 0
+    private var anchorUptime = CACurrentMediaTime()
+    private var clockRate = 1.0
+    private var displayLink: CADisplayLink?
     private var nextLineTimeMs: Int64?
     private var font = UIFont.systemFont(ofSize: 22, weight: .bold)
     private var tracking: CGFloat = 0
@@ -787,6 +791,7 @@ private final class CoreTextLyricDrawingView: UIView {
         text: String,
         words: [LyricWord],
         positionMs: Int64,
+        isPlaying: Bool,
         nextLineTimeMs: Int64?,
         font: UIFont,
         tracking: CGFloat,
@@ -797,9 +802,9 @@ private final class CoreTextLyricDrawingView: UIView {
     ) {
         let key = "\(text)|\(font)|\(tracking)|\(alignment.rawValue)|\(bounds.width)"
         let layoutChanged = key != cachedTextKey
+        updateClock(reportedPositionMs: positionMs, playing: isPlaying)
         self.lyricText = text
         self.words = words
-        self.positionMs = positionMs
         self.nextLineTimeMs = nextLineTimeMs
         self.font = font
         self.tracking = tracking
@@ -811,6 +816,62 @@ private final class CoreTextLyricDrawingView: UIView {
             cachedTextKey = key
             rebuildFrames(width: max(bounds.width, 1))
         }
+        setNeedsDisplay()
+    }
+
+    deinit {
+        displayLink?.invalidate()
+    }
+
+    private func updateClock(reportedPositionMs: Int64, playing: Bool) {
+        let now = CACurrentMediaTime()
+        if isPlaying && playing {
+            let elapsed = max(now - anchorUptime, 0.001)
+            let predicted = anchorPositionMs + elapsed * 1000 * clockRate
+            let drift = Double(reportedPositionMs) - predicted
+            if abs(drift) >= 750 {
+                anchorPositionMs = Double(reportedPositionMs)
+                clockRate = 1
+            } else {
+                // Follow the audio clock without snapping the highlight backwards for
+                // ordinary report jitter. The rate estimate also follows playback-speed changes.
+                let observedRate = (Double(reportedPositionMs) - anchorPositionMs) / (elapsed * 1000)
+                if observedRate.isFinite && (0.5...2.5).contains(observedRate) {
+                    clockRate = clockRate * 0.8 + observedRate * 0.2
+                }
+                anchorPositionMs = predicted + drift * 0.15
+            }
+        } else {
+            anchorPositionMs = Double(reportedPositionMs)
+            clockRate = 1
+        }
+        anchorUptime = now
+        self.reportedPositionMs = reportedPositionMs
+        isPlaying = playing
+        syncDisplayLink()
+    }
+
+    private func currentPositionMs() -> Int64 {
+        guard isPlaying else { return reportedPositionMs }
+        let elapsed = max(CACurrentMediaTime() - anchorUptime, 0)
+        return Int64((anchorPositionMs + elapsed * 1000 * clockRate).rounded())
+    }
+
+    private func syncDisplayLink() {
+        if isPlaying {
+            guard displayLink == nil else { return }
+            let link = CADisplayLink(target: self, selector: #selector(displayTick(_:)))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 60)
+            link.add(to: .main, forMode: .common)
+            displayLink = link
+        } else {
+            displayLink?.invalidate()
+            displayLink = nil
+        }
+    }
+
+    @objc private func displayTick(_ link: CADisplayLink) {
+        guard isPlaying else { return }
         setNeedsDisplay()
     }
 
@@ -886,6 +947,7 @@ private final class CoreTextLyricDrawingView: UIView {
         let lines = CTFrameGetLines(pendingFrame) as! [CTLine]
         let origins = lineOrigins(for: pendingFrame, count: lines.count)
         let string = lyricText as NSString
+        let playbackPositionMs = currentPositionMs()
         var searchLocation = 0
 
         for (wordIndex, word) in words.enumerated() {
@@ -908,7 +970,7 @@ private final class CoreTextLyricDrawingView: UIView {
                 if let nextLineTimeMs, nextLineTimeMs > start { return nextLineTimeMs }
                 return start + 650
             }()
-            let progress = min(max(Double(positionMs - start) / Double(max(end - start, 1)), 0), 1)
+            let progress = min(max(Double(playbackPositionMs - start) / Double(max(end - start, 1)), 0), 1)
             guard progress > 0 else { continue }
 
             let boxes = segmentBoxes(
