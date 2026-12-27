@@ -20,6 +20,23 @@ final class SoundStore {
 
     func setEqEnabled(_ enabled: Bool) { change { $0.isEqEnabled = enabled } }
 
+    func setMode(_ mode: EqualizerMode) { change { $0.mode = mode } }
+
+    func setGraphicBandGain(_ index: Int, _ gainDb: Float) {
+        guard settings.graphicGains.indices.contains(index) else { return }
+        change { $0.graphicGains[index] = gainDb.clamped(Equalizer.minGainDb, Equalizer.maxGainDb); $0.activePresetId = "" }
+    }
+
+    func setBassGain(_ gainDb: Float) {
+        change { $0.bassDb = gainDb.clamped(Equalizer.minToneDb, Equalizer.maxToneDb); $0.activePresetId = "" }
+    }
+
+    func setTrebleGain(_ gainDb: Float) {
+        change { $0.trebleDb = gainDb.clamped(Equalizer.minToneDb, Equalizer.maxToneDb); $0.activePresetId = "" }
+    }
+
+    var automaticPreampDb: Float { EqKernel.automaticPreampDb(settings) }
+
     func setBandGain(_ index: Int, _ gainDb: Float) {
         guard settings.bands.indices.contains(index) else { return }
         change {
@@ -94,6 +111,9 @@ final class SoundStore {
         guard let preset = settings.allPresets.first(where: { $0.id == id }) else { return }
         change { settings in
             settings.activePresetId = id
+            settings.graphicGains = preset.bandGains.map { $0.clamped(Equalizer.minGainDb, Equalizer.maxGainDb) }
+            settings.bassDb = 0
+            settings.trebleDb = 0
             settings.bands = (0..<Equalizer.bandCount).map { i in
                 BandConfig(
                     frequencyHz: preset.bandFrequencies.indices.contains(i) ? preset.bandFrequencies[i] : Equalizer.bandFrequencies[i],
@@ -105,7 +125,18 @@ final class SoundStore {
         }
     }
 
-    func resetToFlat() { applyPreset(EqPreset.flat.id) }
+    func resetToFlat() {
+        change {
+            $0.mode = .parametric
+            $0.graphicGains = Array(repeating: 0, count: Equalizer.bandCount)
+            $0.bassDb = 0
+            $0.trebleDb = 0
+            $0.bands = SoundSettings.defaultBands()
+            $0.activeBandCount = Equalizer.bandCount
+            $0.selectedBandIndex = 0
+            $0.activePresetId = EqPreset.flat.id
+        }
+    }
 
     func saveCustomPreset(_ name: String) {
         let trimmed = name.trimmed

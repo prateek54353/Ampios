@@ -1,10 +1,12 @@
 import Foundation
 
+enum EqualizerMode: String, CaseIterable, Codable { case parametric, smartGraphic }
+
 /// The equaliser's fixed layout (same as Android's CustomEqAudioProcessor).
 enum Equalizer {
     static let bandCount = 8
     static let minBandCount = 4
-    static let defaultQ: Float = 1.414
+    static let defaultQ: Float = 1.0
     static let minQ: Float = 0.5
     static let maxQ: Float = 5.0
     static let minFreqHz: Float = 20
@@ -12,6 +14,14 @@ enum Equalizer {
     static let minGainDb: Float = -15
     static let maxGainDb: Float = 15
     static let bandFrequencies: [Float] = [60, 150, 400, 1000, 2400, 6000, 12000, 16000]
+    static let graphicFrequencies: [Float] = [60, 120, 250, 500, 1000, 2000, 4000, 8000]
+    static let minToneDb: Float = -12
+    static let maxToneDb: Float = 12
+    static let bassShelfFrequency: Float = 110
+    static let trebleShelfFrequency: Float = 8_000
+    static let shelfQ: Float = 0.70710678
+    static let preampHeadroomDb: Float = 0.5
+    static let maxAutomaticPreampDb: Float = 24
     /// Above this share of the sample rate a band is skipped.
     static let maxBandToSampleRateRatio: Float = 0.45
 }
@@ -51,6 +61,31 @@ struct SoundSettings: Equatable, Codable {
     var selectedBandIndex = 0
     var activePresetId = EqPreset.flat.id
     var customPresets: [EqPreset] = []
+    var mode: EqualizerMode = .parametric
+    var graphicGains: [Float] = Array(repeating: 0, count: Equalizer.bandCount)
+    var bassDb: Float = 0
+    var trebleDb: Float = 0
+
+    private enum CodingKeys: String, CodingKey {
+        case isEqEnabled, bands, activeBandCount, selectedBandIndex, activePresetId, customPresets
+        case mode, graphicGains, bassDb, trebleDb
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        isEqEnabled = try c.decodeIfPresent(Bool.self, forKey: .isEqEnabled) ?? true
+        bands = try c.decodeIfPresent([BandConfig].self, forKey: .bands) ?? Self.defaultBands()
+        activeBandCount = try c.decodeIfPresent(Int.self, forKey: .activeBandCount) ?? Equalizer.bandCount
+        selectedBandIndex = try c.decodeIfPresent(Int.self, forKey: .selectedBandIndex) ?? 0
+        activePresetId = try c.decodeIfPresent(String.self, forKey: .activePresetId) ?? EqPreset.flat.id
+        customPresets = try c.decodeIfPresent([EqPreset].self, forKey: .customPresets) ?? []
+        mode = (try? c.decodeIfPresent(EqualizerMode.self, forKey: .mode)) ?? .parametric
+        graphicGains = try c.decodeIfPresent([Float].self, forKey: .graphicGains) ?? Array(repeating: 0, count: Equalizer.bandCount)
+        bassDb = try c.decodeIfPresent(Float.self, forKey: .bassDb) ?? 0
+        trebleDb = try c.decodeIfPresent(Float.self, forKey: .trebleDb) ?? 0
+    }
 
     var allPresets: [EqPreset] { EqPreset.defaults + customPresets }
 
@@ -75,6 +110,9 @@ struct SoundSettings: Equatable, Codable {
         var out = self
         out.bands = bands.count == count ? bands : SoundSettings.defaultBands()
         out.customPresets = customs
+        out.graphicGains = graphicGains.count == count ? graphicGains.map { $0.clamped(Equalizer.minGainDb, Equalizer.maxGainDb) } : Array(repeating: 0, count: count)
+        out.bassDb = bassDb.clamped(Equalizer.minToneDb, Equalizer.maxToneDb)
+        out.trebleDb = trebleDb.clamped(Equalizer.minToneDb, Equalizer.maxToneDb)
         out.activeBandCount = activeBandCount.clamped(Equalizer.minBandCount, count)
         out.selectedBandIndex = selectedBandIndex.clamped(0, out.activeBandCount - 1)
         let known = Set((EqPreset.defaults + customs).map(\.id))

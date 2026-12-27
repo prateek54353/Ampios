@@ -3,9 +3,8 @@ import AVFoundation
 import Foundation
 import os
 
-/// The user's equaliser on the audio thread: up to 8 cookbook biquads per channel (Android's
-/// CustomEqAudioProcessor). Settings come from the main thread through a lock the audio thread
-/// only ever *tries*; if it is busy, the previous coefficients play one more buffer.
+/// Audio-thread EQ: two tone shelves plus eight parametric or fixed graphic bands.
+/// Main-thread changes are published through a non-blocking lock.
 final class EqKernel: RenderKernel, @unchecked Sendable {
     struct Parameters: Equatable {
         struct Band: Equatable {
@@ -16,6 +15,9 @@ final class EqKernel: RenderKernel, @unchecked Sendable {
         }
 
         var enabled = true
+        var bassGain: Float = 0
+        var trebleGain: Float = 0
+        var preampGain: Float = 1
         var b0 = Band(frequency: Equalizer.bandFrequencies[0])
         var b1 = Band(frequency: Equalizer.bandFrequencies[1])
         var b2 = Band(frequency: Equalizer.bandFrequencies[2])
@@ -42,6 +44,7 @@ final class EqKernel: RenderKernel, @unchecked Sendable {
         }
 
         var isFlat: Bool {
+            guard bassGain == 0, trebleGain == 0 else { return false }
             for i in 0..<min(activeCount, Equalizer.bandCount) where self[i].gain != 0 { return false }
             return true
         }
@@ -50,27 +53,33 @@ final class EqKernel: RenderKernel, @unchecked Sendable {
 
         init(_ settings: SoundSettings) {
             enabled = settings.isEqEnabled
-            activeCount = settings.activeBandCount.clamped(Equalizer.minBandCount, Equalizer.bandCount)
-            for i in 0..<min(settings.bands.count, Equalizer.bandCount) {
-                let band = settings.bands[i]
-                self[i] = Band(
-                    gain: band.gainDb.clamped(Equalizer.minGainDb, Equalizer.maxGainDb),
-                    frequency: band.frequencyHz.clamped(Equalizer.minFreqHz, Equalizer.maxFreqHz),
-                    q: band.q.clamped(Equalizer.minQ, Equalizer.maxQ),
-                    type: band.filterType
-                )
+            bassGain = settings.bassDb
+            trebleGain = settings.trebleDb
+            activeCount = settings.mode == .smartGraphic
+                ? Equalizer.bandCount
+                : settings.activeBandCount.clamped(Equalizer.minBandCount, Equalizer.bandCount)
+            for i in 0..<Equalizer.bandCount {
+                if settings.mode == .smartGraphic {
+                    self[i] = Band(gain: settings.graphicGains[i], frequency: Equalizer.graphicFrequencies[i])
+                } else {
+                    let band = settings.bands[i]
+                    self[i] = Band(
+                        gain: band.gainDb.clamped(Equalizer.minGainDb, Equalizer.maxGainDb),
+                        frequency: band.frequencyHz.clamped(Equalizer.minFreqHz, Equalizer.maxFreqHz),
+                        q: band.q.clamped(Equalizer.minQ, Equalizer.maxQ),
+                        type: band.filterType
+                    )
+                }
             }
+            preampGain = Float(pow(10.0, Double(EqKernel.automaticPreampDb(settings)) / 20.0))
         }
     }
 
     private let pending = OSAllocatedUnfairLock<Parameters?>(initialState: nil)
     private let published = OSAllocatedUnfairLock(initialState: RuntimeState())
-
-    // Audio thread only.
     private var parameters = Parameters()
     private var filters: [[BiquadFilter]] = []
     private var sampleRate = 44_100
-    private var channels = 0
     private var needsConfigure = true
 
     struct RuntimeState: Equatable {
@@ -83,23 +92,23 @@ final class EqKernel: RenderKernel, @unchecked Sendable {
         pending.withLock { $0 = Parameters(settings) }
     }
 
-    /// What the stage is doing now, for the audio inspector.
     func runtimeState(settings: SoundSettings) -> EqRuntimeState {
         let state = published.withLock { $0 }
-        let activeCount = settings.activeBandCount.clamped(Equalizer.minBandCount, Equalizer.bandCount)
+        let gains = settings.mode == .smartGraphic
+            ? settings.graphicGains
+            : Array(settings.bands.prefix(settings.activeBandCount)).map(\.gainDb)
         return EqRuntimeState(
             enabled: settings.isEqEnabled,
             configured: state.configured,
             sampleRateHz: state.sampleRateHz,
             channelCount: state.channelCount,
-            allGainsZero: settings.bands.prefix(activeCount).allSatisfy { $0.gainDb == 0 }
+            allGainsZero: settings.bassDb == 0 && settings.trebleDb == 0 && gains.allSatisfy { $0 == 0 }
         )
     }
 
     func prepare(sampleRate: Double, channels: Int) {
         self.sampleRate = Int(sampleRate)
-        self.channels = channels
-        filters = Array(repeating: Array(repeating: BiquadFilter(), count: Equalizer.bandCount), count: channels)
+        filters = Array(repeating: Array(repeating: BiquadFilter(), count: Equalizer.bandCount + 2), count: channels)
         needsConfigure = true
         published.withLock { $0 = RuntimeState(configured: true, sampleRateHz: Int(sampleRate), channelCount: channels) }
     }
@@ -119,10 +128,8 @@ final class EqKernel: RenderKernel, @unchecked Sendable {
             guard let data = buffers[channel].mData?.assumingMemoryBound(to: Float.self) else { continue }
             filters[channel].withUnsafeMutableBufferPointer { bands in
                 for i in 0..<frames {
-                    var sample = data[i]
-                    for b in 0..<bands.count {
-                        sample = bands[b].process(sample)
-                    }
+                    var sample = data[i] * parameters.preampGain
+                    for b in 0..<bands.count { sample = bands[b].process(sample) }
                     data[i] = sample.clamped(-1, 1)
                 }
             }
@@ -132,11 +139,19 @@ final class EqKernel: RenderKernel, @unchecked Sendable {
     private func configure() {
         needsConfigure = false
         for channel in filters.indices {
+            filters[channel][0].configure(
+                centerFrequency: Equalizer.bassShelfFrequency, sampleRate: sampleRate,
+                gainInDb: parameters.bassGain, q: Equalizer.shelfQ, type: .lowShelf
+            )
+            filters[channel][1].configure(
+                centerFrequency: min(Equalizer.trebleShelfFrequency, Float(sampleRate) * 0.4),
+                sampleRate: sampleRate, gainInDb: parameters.trebleGain,
+                q: Equalizer.shelfQ, type: .highShelf
+            )
             for b in 0..<Equalizer.bandCount {
                 let band = parameters[b]
-                let usable = b < parameters.activeCount
-                    && band.frequency < Float(sampleRate) * Equalizer.maxBandToSampleRateRatio
-                filters[channel][b].configure(
+                let usable = b < parameters.activeCount && band.frequency < Float(sampleRate) * Equalizer.maxBandToSampleRateRatio
+                filters[channel][b + 2].configure(
                     centerFrequency: band.frequency, sampleRate: sampleRate,
                     gainInDb: usable ? band.gain : 0, q: band.q, type: band.type
                 )
@@ -150,16 +165,40 @@ final class EqKernel: RenderKernel, @unchecked Sendable {
         }
     }
 
-    /// The combined response in dB at each of [frequencies] (for drawing the EQ curve).
     static func response(of settings: SoundSettings, at frequencies: [Float], sampleRate: Int = 44_100) -> [Float] {
-        let filters = settings.bands.enumerated().map { index, band -> BiquadFilter in
+        var responseFilters: [BiquadFilter] = []
+        var bass = BiquadFilter()
+        bass.configure(centerFrequency: Equalizer.bassShelfFrequency, sampleRate: sampleRate,
+                       gainInDb: settings.bassDb, q: Equalizer.shelfQ, type: .lowShelf)
+        responseFilters.append(bass)
+        var treble = BiquadFilter()
+        treble.configure(centerFrequency: min(Equalizer.trebleShelfFrequency, Float(sampleRate) * 0.4),
+                         sampleRate: sampleRate, gainInDb: settings.trebleDb,
+                         q: Equalizer.shelfQ, type: .highShelf)
+        responseFilters.append(treble)
+        let activeCount = settings.mode == .smartGraphic ? Equalizer.bandCount : settings.activeBandCount
+        for i in 0..<Equalizer.bandCount {
+            let band = settings.mode == .smartGraphic
+                ? Parameters.Band(gain: settings.graphicGains[i], frequency: Equalizer.graphicFrequencies[i])
+                : Parameters.Band(gain: settings.bands[i].gainDb, frequency: settings.bands[i].frequencyHz,
+                                  q: settings.bands[i].q, type: settings.bands[i].filterType)
             var filter = BiquadFilter()
-            filter.configure(
-                centerFrequency: band.frequencyHz, sampleRate: sampleRate,
-                gainInDb: index < settings.activeBandCount ? band.gainDb : 0, q: band.q, type: band.filterType
-            )
-            return filter
+            let usable = i < activeCount && band.frequency < Float(sampleRate) * Equalizer.maxBandToSampleRateRatio
+            filter.configure(centerFrequency: band.frequency, sampleRate: sampleRate,
+                             gainInDb: usable ? band.gain : 0, q: band.q, type: band.type)
+            responseFilters.append(filter)
         }
-        return frequencies.map { hz in filters.reduce(0) { $0 + $1.frequencyResponse(hz, sampleRate: sampleRate) } }
+        return frequencies.map { hz in responseFilters.reduce(0) { $0 + $1.frequencyResponse(hz, sampleRate: sampleRate) } }
+    }
+
+    /// Preamp tracks the highest combined response, leaving 0.5 dB of additional headroom.
+    static func automaticPreampDb(_ settings: SoundSettings, sampleRate: Int = 44_100) -> Float {
+        guard settings.isEqEnabled else { return 0 }
+        let upper = min(18_000, Float(sampleRate) * Equalizer.maxBandToSampleRateRatio)
+        let frequencies = (0..<128).map { i in
+            pow(10, log10(Equalizer.minFreqHz) + Float(i) / 127 * (log10(upper) - log10(Equalizer.minFreqHz)))
+        }
+        let peak = response(of: settings, at: frequencies, sampleRate: sampleRate).max() ?? 0
+        return peak > 0 ? -min(peak + Equalizer.preampHeadroomDb, Equalizer.maxAutomaticPreampDb) : 0
     }
 }
