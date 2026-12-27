@@ -109,7 +109,7 @@ struct AlbumDetailView: View {
                         CollectionTransitionTrackList(
                             collection: origin,
                             tracks: songs.map { StudioTrack(song: $0, occurrence: TrackOccurrence($0.id)) },
-                            showTrackNumbers: !showsTrackArtwork,
+                            showTrackNumbers: true,
                             albumStyle: !showsTrackArtwork,
                             albumArtist: album.artist,
                             showConnectors: false,

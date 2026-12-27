@@ -118,7 +118,7 @@ struct FolderHierarchyView: View {
                     select: { selecting.toggle(); if !selecting { selected.removeAll() } },
                     options: {
                         Picker(L("Sort by"), selection: $sortRaw) {
-                            ForEach([LibrarySort.title, .titleDescending, .recentlyAdded, .mostPlayed], id: \.rawValue) {
+                            ForEach([LibrarySort.title, .titleDescending, .mostPlayed], id: \.rawValue) {
                                 Text(L($0.label)).tag($0.rawValue)
                             }
                         }

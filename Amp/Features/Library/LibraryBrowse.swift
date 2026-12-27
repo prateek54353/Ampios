@@ -44,8 +44,8 @@ enum LibrarySort: String, CaseIterable, Sendable {
         }
     }
 
-    static let albums: [Self] = [.title, .titleDescending, .recentlyAdded, .recentlyPlayed, .artist, .newestYear, .oldestYear, .mostPlayed]
-    static let songs: [Self] = [.title, .titleDescending, .recentlyAdded, .recentlyPlayed, .artist, .album, .mostPlayed, .durationDescending, .ratingDescending]
+    static let albums: [Self] = [.title, .titleDescending, .recentlyPlayed, .artist, .newestYear, .oldestYear, .mostPlayed]
+    static let songs: [Self] = [.title, .titleDescending, .recentlyPlayed, .artist, .album, .mostPlayed, .durationDescending, .ratingDescending]
 }
 
 enum LibraryMood: String, CaseIterable, Sendable {

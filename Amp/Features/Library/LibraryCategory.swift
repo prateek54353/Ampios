@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum LibraryCategory: String, CaseIterable, Identifiable {
-    case songs, folders, foldersHierarchy, albums, artists, albumArtists, genres, years, composers, playlists, streams, queue, bookmarks, mostPlayed, topRated, lowRated, recentlyPlayed, recentlyAdded, long, favorites, radio
+    case songs, folders, foldersHierarchy, albums, artists, albumArtists, genres, years, composers, playlists, streams, queue, bookmarks, mostPlayed, topRated, lowRated, recentlyPlayed, long, favorites, radio
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -22,7 +22,6 @@ enum LibraryCategory: String, CaseIterable, Identifiable {
         case .topRated: "Top Rated"
         case .lowRated: "Low Rated"
         case .recentlyPlayed: "Recently Played"
-        case .recentlyAdded: "Recently Added"
         case .long: "Long"
         case .favorites: "Favorites"
         case .radio: "Radio"
@@ -47,7 +46,6 @@ enum LibraryCategory: String, CaseIterable, Identifiable {
         case .topRated: "star.leadinghalf.filled"
         case .lowRated: "star.slash"
         case .recentlyPlayed: "clock"
-        case .recentlyAdded: "calendar.badge.plus"
         case .long: "hourglass"
         case .favorites: "star"
         case .radio: "dot.radiowaves.left.and.right"
@@ -60,7 +58,6 @@ enum LibraryCategory: String, CaseIterable, Identifiable {
         case .topRated: .ratingDescending
         case .lowRated: .ratingAscending
         case .recentlyPlayed: .recentlyPlayed
-        case .recentlyAdded: .recentlyAdded
         case .long: .durationDescending
         default: .title
         }

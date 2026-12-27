@@ -16,14 +16,8 @@ struct LibraryOverviewView: View {
     @AppStorage(LibraryCustomizationPreferences.hiddenKey) private var hiddenSections = ""
     @State private var showsOrder = false
 
-    private let recentColumns = [
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14)
-    ]
-
     var body: some View {
         let visibleCategories = LibraryCategory.visible(order: storedOrder, hidden: hiddenSections)
-        let recentlyAddedAlbums = library.recentlyAddedAlbums
         LibraryRootScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if case .available(let release) = releases.state {
@@ -92,39 +86,6 @@ struct LibraryOverviewView: View {
                             .padding(.leading, Spacing.gutter + 30 + Spacing.lg)
                             .padding(.trailing, Spacing.gutter)
                     }
-                }
-                if !recentlyAddedAlbums.isEmpty {
-                    VStack(alignment: .leading, spacing: Spacing.md) {
-                        Text(L("Recently Added"))
-                            .font(.title2.weight(.bold))
-                            .foregroundStyle(palette.onSurface)
-                            .padding(.horizontal, Spacing.gutter)
-                        LazyVGrid(columns: recentColumns, spacing: 18) {
-                            ForEach(recentlyAddedAlbums) { album in
-                                Button { router.open(.album(album.id)) } label: {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Color.clear
-                                            .aspectRatio(1, contentMode: .fit)
-                                            .overlay { AlbumArtworkView(albumId: album.id, maxPixels: 320) }
-                                            .clipShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
-                                            .padding(.bottom, 3)
-                                        Text(CollectionDisplayTitle.normalized(album.title))
-                                            .font(.system(size: 14, weight: .semibold))
-                                            .foregroundStyle(palette.onSurface)
-                                            .lineLimit(1)
-                                        Text(album.artist)
-                                            .font(.system(size: 13, weight: .regular))
-                                            .foregroundStyle(palette.onSurfaceVariant)
-                                            .lineLimit(1)
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .pressable()
-                            }
-                        }
-                        .padding(.horizontal, Spacing.gutter)
-                    }
-                    .padding(.top, Spacing.xl)
                 }
             }.padding(.vertical, Spacing.sm)
         }

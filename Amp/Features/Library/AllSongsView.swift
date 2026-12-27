@@ -191,7 +191,7 @@ struct AllSongsView: View {
     }
 
     private var precomputedMatch: LibraryStore.CachedAllSongs? {
-        guard !hasExplicitSubfilter, (category == .songs || category == .recentlyAdded), !hasFilters, query.trimmed.isEmpty else { return nil }
+        guard !hasExplicitSubfilter, category == .songs, !hasFilters, query.trimmed.isEmpty else { return nil }
         let sortMode = LibrarySort(rawValue: sort) ?? .title
         return library.cachedAllSongs(for: sortMode)
     }
@@ -295,7 +295,7 @@ struct AllSongsView: View {
             let snapshot = request
             let albumCovers = library.albumCoverSong
             let albumsMap = Dictionary(library.albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let canCacheAllSongs = !hasExplicitSubfilter && (category == .songs || category == .recentlyAdded) && !hasFilters && snapshot.query.trimmed.isEmpty
+            let canCacheAllSongs = !hasExplicitSubfilter && category == .songs && !hasFilters && snapshot.query.trimmed.isEmpty
             if !snapshot.query.isEmpty { try? await Task.sleep(for: .milliseconds(30)) }
             guard !Task.isCancelled else { return }
             let updated = await Task.detached(priority: .userInitiated) { () -> ([Song], [NativeSongRow], [String: Int]) in
@@ -382,7 +382,6 @@ struct AllSongsView: View {
         case .favorites: .favorites
         case .mostPlayed: .smartPlaylist(SmartPlaylist.mostPlayed.rawValue)
         case .recentlyPlayed: .smartPlaylist(SmartPlaylist.recentlyPlayed.rawValue)
-        case .recentlyAdded: .smartPlaylist(SmartPlaylist.recentlyAdded.rawValue)
         default: .library
         }
     }
