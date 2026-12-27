@@ -574,10 +574,12 @@ struct SyncedLyricsView: View {
         // Never invent a word sweep from line timestamps. Smooth updates are only useful when
         // the source actually provides enhanced-LRC word timestamps.
         let wantsWordAnimation = wordTimed && budget.allowsDecorativeMotion && !reduceMotion
-        let interval = wantsWordAnimation ? 0.10 : 0.25
+        // Drive lyric rendering from the same interpolated display clock used by the player UI.
+        // Sampling at display cadence avoids the visible 10/4 Hz stepping of the old lyric clock.
+        let interval = wantsWordAnimation ? (1.0 / 60.0) : (1.0 / 30.0)
         TimelineView(.animation(minimumInterval: interval,
                                 paused: !player.state.isPlaying || !visible || scenePhase != .active || playerInMotion)) { _ in
-            let position = LyricsTimingPreferences.lyricsPosition(playbackMs: player.currentPositionMs(), offsetMs: offsetMs)
+            let position = LyricsTimingPreferences.lyricsPosition(playbackMs: player.displayPositionMs(), offsetMs: offsetMs)
             let currentLine = lyrics.lineAt(position)
             ScrollViewReader { proxy in
                 ScrollView {
@@ -613,7 +615,9 @@ struct SyncedLyricsView: View {
                     }
                 }
                 .onChange(of: currentLine) { _, line in
-                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
+                    // Keep the scroll transition in step with the lyric emphasis. A slightly
+                    // longer ease avoids the abrupt stop/start feel when lines are close together.
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) {
                         proxy.scrollTo(max(line, 0), anchor: anchor)
                     }
                 }
