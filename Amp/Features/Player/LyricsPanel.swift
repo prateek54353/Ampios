@@ -698,6 +698,7 @@ struct SyncedLyricsView: View {
         }()
         let vocalistAlignment: HorizontalAlignment = line.vocalist == 2 ? .trailing : .leading
         let vocalistFrameAlignment: Alignment = line.vocalist == 2 ? .trailing : .leading
+        let vocalistScaleAnchor: UnitPoint = line.vocalist == 2 ? .trailing : .leading
         return VStack(alignment: vocalistAlignment, spacing: compact ? 2 : 5) {
             styled
                 .font(compact ? .headline : (immersive ? .system(size: 30, weight: .bold) : .title2.weight(.bold)))
@@ -713,7 +714,7 @@ struct SyncedLyricsView: View {
         }
         .frame(maxWidth: .infinity, alignment: vocalistFrameAlignment)
         .blur(radius: lineBlur)
-        .scaleEffect(isCurrent || compact || immersive ? 1 : 0.96, anchor: vocalistFrameAlignment)
+        .scaleEffect(isCurrent || compact || immersive ? 1 : 0.96, anchor: vocalistScaleAnchor)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: isCurrent)
     }
 }
