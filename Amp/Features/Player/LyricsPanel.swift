@@ -639,7 +639,7 @@ struct SyncedLyricsView: View {
     }
 
     private func lineText(_ line: LyricLine, index: Int, current: Int, position: Int64) -> some View {
-        let isCurrent = index == current
+        let isCurrent = current >= 0 && lines.indices.contains(current) && line.timeMs == lines[current].timeMs
         let distance = abs(index - current)
         let text = line.text.isEmpty ? "♪" : line.text
         let base = Text(text)
