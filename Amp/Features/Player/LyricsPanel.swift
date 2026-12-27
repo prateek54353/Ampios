@@ -669,13 +669,13 @@ struct SyncedLyricsView: View {
         let fontWeight: UIFont.Weight = .bold
         let font = UIFontMetrics(forTextStyle: compact ? .headline : .title2)
             .scaledFont(for: UIFont.systemFont(ofSize: fontSize, weight: fontWeight))
-        let completedColor = UIColor(immersive ? .white : palette.onSurface)
+        let completedColor = UIColor(immersive ? Color.white.opacity(0.72) : palette.onSurface)
         let activeColor = UIColor(immersive ? .white : palette.primary)
         // A word-timed line is still the active lyric before its first word
         // starts and between timed segments. Keep its pending text readable;
         // the completed/active overlays then add the stronger karaoke emphasis.
         let pendingColor: UIColor = {
-            if immersive { return UIColor.white.withAlphaComponent(0.82) }
+            if immersive { return UIColor.white.withAlphaComponent(0.28) }
             return UIColor(palette.onSurface).withAlphaComponent(0.78)
         }()
         let inactiveColor: Color = {
@@ -778,13 +778,32 @@ private struct SyncedLyricWordText: View {
             if positionMs >= end {
                 color = completedColor
             } else if positionMs >= start {
-                color = activeColor
+                // A soft word-level karaoke handoff: the active word starts vivid, then
+                // settles into the completed tint as its timestamp window elapses.
+                let duration = max(end - start, 1)
+                let progress = min(max(Double(positionMs - start) / Double(duration), 0), 1)
+                let eased = progress * progress * (3 - 2 * progress)
+                color = Self.blend(activeColor, completedColor, amount: eased)
             } else {
                 color = pendingColor
             }
             result = result + Text(word.text).foregroundColor(Color(uiColor: color))
         }
         return result
+    }
+
+    private static func blend(_ from: UIColor, _ to: UIColor, amount: Double) -> UIColor {
+        let t = CGFloat(amount.clamped(0, 1))
+        var fr: CGFloat = 0, fg: CGFloat = 0, fb: CGFloat = 0, fa: CGFloat = 0
+        var tr: CGFloat = 0, tg: CGFloat = 0, tb: CGFloat = 0, ta: CGFloat = 0
+        from.getRed(&fr, green: &fg, blue: &fb, alpha: &fa)
+        to.getRed(&tr, green: &tg, blue: &tb, alpha: &ta)
+        return UIColor(
+            red: fr + (tr - fr) * t,
+            green: fg + (tg - fg) * t,
+            blue: fb + (tb - fb) * t,
+            alpha: fa + (ta - fa) * t
+        )
     }
 
     var body: some View {
