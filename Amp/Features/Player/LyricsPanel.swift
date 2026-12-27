@@ -977,6 +977,21 @@ private final class CoreTextLyricDrawingView: UIView {
         context.scaleBy(x: 1, y: -1)
         CTFrameDraw(pendingFrame, context)
 
+        // If Core Text cannot map even one non-empty timed word back to the
+        // rendered string, the sweep has no reliable geometry to reveal.
+        // Keep the active line readable instead of leaving the whole line in
+        // its dim pending colour. Word timing can still be used on lines whose
+        // word ranges were mapped successfully.
+        let hasUnmappedTimedWord = words.enumerated().contains { index, word in
+            !word.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && (!cachedWordBoxes.indices.contains(index) || cachedWordBoxes[index].isEmpty)
+        }
+        if hasUnmappedTimedWord {
+            CTFrameDraw(activeFrame, context)
+            context.restoreGState()
+            return
+        }
+
         let completedPath = CGMutablePath()
         let activePath = CGMutablePath()
         var featherStrips: [(rect: CGRect, rightToLeft: Bool)] = []
