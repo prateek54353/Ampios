@@ -9,9 +9,9 @@ final class LyricsVocalistAndTimingRenderingTests: XCTestCase {
         """) else { return XCTFail("Expected synchronized lyrics") }
 
         XCTAssertEqual(lines.count, 2)
-        XCTAssertEqual(lines.map(\\.vocalist), [1, 2])
-        XCTAssertEqual(lines.map(\\.text), ["First vocalist", "Second vocalist"])
-        XCTAssertEqual(lines.map(\\.timeMs), [10_000, 10_000])
+        XCTAssertEqual(lines.map(\.vocalist), [1, 2])
+        XCTAssertEqual(lines.map(\.text), ["First vocalist", "Second vocalist"])
+        XCTAssertEqual(lines.map(\.timeMs), [10_000, 10_000])
     }
 
     func testVocalistPrefixDoesNotBreakEnhancedWordTimestamps() {
@@ -21,8 +21,8 @@ final class LyricsVocalistAndTimingRenderingTests: XCTestCase {
 
         XCTAssertEqual(lines.first?.vocalist, 2)
         XCTAssertEqual(lines.first?.text, "Hello there")
-        XCTAssertEqual(lines.first?.words?.map(\\.text), ["Hello ", "there"])
-        XCTAssertEqual(lines.first?.words?.map(\\.timeMs), [10_000, 10_500])
+        XCTAssertEqual(lines.first?.words?.map(\.text), ["Hello ", "there"])
+        XCTAssertEqual(lines.first?.words?.map(\.timeMs), [10_000, 10_500])
     }
 
     func testLineSyncedLyricsDoNotClaimWordTiming() {
