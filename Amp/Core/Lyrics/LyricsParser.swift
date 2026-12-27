@@ -95,7 +95,7 @@ enum LyricsParser {
             if stamps.isEmpty { continue }
             // v1/v2 are vocalist lanes, not words to display. Preserve the lane so the
             // renderer can align vocalist 1 left and vocalist 2 right.
-            let vocalistTag = Regex16(#"(?i)^v([12]):\\s*"#).firstMatch(in: rest)
+            let vocalistTag = Regex16(#"(?i)^v([12]):\s*"#).firstMatch(in: rest)
             let vocalist = vocalistTag.flatMap { Int($0.group(1, in: rest)) }
             if let vocalistTag {
                 rest = rest.substring16(from: vocalistTag.range.location + vocalistTag.range.length)
