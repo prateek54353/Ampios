@@ -979,6 +979,7 @@ private final class CoreTextLyricDrawingView: UIView {
 
         let completedPath = CGMutablePath()
         let activePath = CGMutablePath()
+        var featherStrips: [(rect: CGRect, rightToLeft: Bool)] = []
         let playbackPositionMs = currentPositionMs()
 
         for (wordIndex, word) in words.enumerated() {
@@ -1002,23 +1003,28 @@ private final class CoreTextLyricDrawingView: UIView {
                 let width = box.rect.width
                 guard width > 0, remaining > 0 else { break }
                 let revealed = min(width, remaining)
-                let rect: CGRect
-                if box.rightToLeft {
-                    rect = CGRect(
-                        x: box.rect.maxX - revealed,
-                        y: box.rect.minY,
-                        width: revealed,
-                        height: box.rect.height
-                    )
+                if progress >= 1 {
+                    completedPath.addRect(box.rect)
                 } else {
-                    rect = CGRect(
-                        x: box.rect.minX,
+                    let featherWidth = min(revealed, min(14, max(4, width * 0.3)))
+                    let solidWidth = max(revealed - featherWidth, 0)
+                    if solidWidth > 0 {
+                        let solidRect = CGRect(
+                            x: box.rightToLeft ? box.rect.maxX - solidWidth : box.rect.minX,
+                            y: box.rect.minY,
+                            width: solidWidth,
+                            height: box.rect.height
+                        )
+                        activePath.addRect(solidRect)
+                    }
+                    let featherRect = CGRect(
+                        x: box.rightToLeft ? box.rect.maxX - revealed : box.rect.minX + solidWidth,
                         y: box.rect.minY,
-                        width: revealed,
+                        width: featherWidth,
                         height: box.rect.height
                     )
+                    featherStrips.append((featherRect, box.rightToLeft))
                 }
-                (progress >= 1 ? completedPath : activePath).addRect(rect)
                 remaining -= revealed
             }
             if progress >= 1 {
@@ -1040,6 +1046,29 @@ private final class CoreTextLyricDrawingView: UIView {
             context.clip()
             CTFrameDraw(activeFrame, context)
             context.restoreGState()
+        }
+        // Feather only the moving edge. A short alpha ramp removes the hard
+        // character-by-character boundary while keeping completed text crisp.
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let gradient = CGGradient(
+            colorsSpace: colorSpace,
+            colors: [UIColor.white.cgColor, UIColor.clear.cgColor] as CFArray,
+            locations: [0, 1]
+        )
+        if let gradient {
+            for strip in featherStrips {
+                let rect = strip.rect
+                context.saveGState()
+                context.clip(to: rect)
+                context.beginTransparencyLayer(auxiliaryInfo: nil)
+                CTFrameDraw(activeFrame, context)
+                context.setBlendMode(.destinationIn)
+                let start = CGPoint(x: strip.rightToLeft ? rect.maxX : rect.minX, y: rect.midY)
+                let end = CGPoint(x: strip.rightToLeft ? rect.minX : rect.maxX, y: rect.midY)
+                context.drawLinearGradient(gradient, start: start, end: end, options: [])
+                context.endTransparencyLayer()
+                context.restoreGState()
+            }
         }
         context.restoreGState()
     }
