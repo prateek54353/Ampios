@@ -1,6 +1,7 @@
 import SwiftUI
 import CoreText
 import UIKit
+import QuartzCore
 
 /// The playing song's lyrics: synced lines follow the music (the current line bright, its words lit
 /// as they are sung when the lyrics time them), a tap on a line seeks to it; plain lyrics scroll.
@@ -776,6 +777,8 @@ private final class CoreTextLyricDrawingView: UIView {
     private var activeFrame: CTFrame?
     private var cachedWidth: CGFloat = -1
     private var cachedTextKey = ""
+    private var cachedMeasureKey = ""
+    private var cachedMeasuredSize = CGSize.zero
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -802,7 +805,7 @@ private final class CoreTextLyricDrawingView: UIView {
         completedColor: UIColor,
         activeColor: UIColor
     ) {
-        let key = "\(text)|\(font)|\(tracking)|\(alignment.rawValue)|\(bounds.width)"
+        let key = "\(text)|\(font)|\(tracking)|\(alignment.rawValue)|\(bounds.width)|\(pendingColor.hash)|\(completedColor.hash)|\(activeColor.hash)"
         let layoutChanged = key != cachedTextKey
         updateClock(reportedPositionMs: positionMs, playing: isPlaying)
         self.lyricText = text
@@ -891,6 +894,8 @@ private final class CoreTextLyricDrawingView: UIView {
     }
 
     func measure(width: CGFloat) -> CGSize {
+        let key = "\(lyricText)|\(font)|\(tracking)|\(alignment.rawValue)|\(width)"
+        if key == cachedMeasureKey { return cachedMeasuredSize }
         let framesetter = makeFramesetter(color: pendingColor)
         let constraint = CGSize(width: max(width, 1), height: .greatestFiniteMagnitude)
         let suggested = CTFramesetterSuggestFrameSizeWithConstraints(
@@ -900,7 +905,10 @@ private final class CoreTextLyricDrawingView: UIView {
             constraint,
             nil
         )
-        return CGSize(width: width, height: ceil(suggested.height + 2))
+        let measured = CGSize(width: width, height: ceil(suggested.height + 2))
+        cachedMeasureKey = key
+        cachedMeasuredSize = measured
+        return measured
     }
 
     private func makeFramesetter(color: UIColor) -> CTFramesetter {
