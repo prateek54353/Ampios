@@ -41,6 +41,9 @@ struct EqPreset: Equatable, Codable, Identifiable {
     var bandQs: [Float] = Array(repeating: Equalizer.defaultQ, count: Equalizer.bandCount)
     var filterTypes: [FilterType] = Array(repeating: .peaking, count: Equalizer.bandCount)
     var isCustom = false
+    var mode: EqualizerMode? = nil
+    var bassDb: Float? = nil
+    var trebleDb: Float? = nil
 
     static let flat = EqPreset(id: "preset_flat", name: "Flat", bandGains: [0, 0, 0, 0, 0, 0, 0, 0])
     static let bassBooster = EqPreset(id: "preset_bass_booster", name: "Bass Booster", bandGains: [6, 5, 3, 1, 0, 0, 0, 0])

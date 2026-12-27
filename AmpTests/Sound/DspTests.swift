@@ -153,6 +153,40 @@ final class EqTests: XCTestCase {
         XCTAssertEqual(0, response[1], accuracy: 0.5)
     }
 
+    func testGraphicModeUsesItsOwnFixedBandGains() {
+        var settings = SoundSettings()
+        settings.mode = .smartGraphic
+        settings.graphicGains[4] = 6
+        let response = EqKernel.response(of: settings, at: [1_000, 60])
+        XCTAssertEqual(6, response[0], accuracy: 0.3)
+        XCTAssertEqual(0, response[1], accuracy: 0.5)
+    }
+
+    func testToneControlsAreIncludedInResponseAndAutomaticPreamp() {
+        var settings = SoundSettings()
+        settings.bassDb = 6
+        settings.trebleDb = 4
+        let response = EqKernel.response(of: settings, at: [40, 1_000, 16_000])
+        XCTAssertGreaterThan(response[0], 5)
+        XCTAssertEqual(0, response[1], accuracy: 0.5)
+        XCTAssertGreaterThan(response[2], 3)
+        XCTAssertLessThan(EqKernel.automaticPreampDb(settings), -5)
+    }
+
+    func testCustomPresetRetainsModeAndToneSettings() {
+        var preset = EqPreset(id: "custom", name: "My EQ", bandGains: Array(repeating: 2, count: 8))
+        preset.mode = .smartGraphic
+        preset.bassDb = 3
+        preset.trebleDb = -2
+        var settings = SoundSettings()
+        settings.customPresets = [preset]
+        let data = try! JSONEncoder().encode(settings)
+        let decoded = try! JSONDecoder().decode(SoundSettings.self, from: data).repaired()
+        XCTAssertEqual(.smartGraphic, decoded.customPresets[0].mode)
+        XCTAssertEqual(3, decoded.customPresets[0].bassDb)
+        XCTAssertEqual(-2, decoded.customPresets[0].trebleDb)
+    }
+
     func testKernelLeavesFlatAudioUntouchedAndFiltersBoostedAudio() {
         let kernel = EqKernel()
         let input = (0..<4_800).map { Float(0.25 * sin(2 * Double.pi * 1_000 * Double($0) / 48_000)) }

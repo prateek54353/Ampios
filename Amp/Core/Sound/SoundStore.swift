@@ -111,9 +111,10 @@ final class SoundStore {
         guard let preset = settings.allPresets.first(where: { $0.id == id }) else { return }
         change { settings in
             settings.activePresetId = id
+            settings.mode = preset.mode ?? .parametric
             settings.graphicGains = preset.bandGains.map { $0.clamped(Equalizer.minGainDb, Equalizer.maxGainDb) }
-            settings.bassDb = 0
-            settings.trebleDb = 0
+            settings.bassDb = preset.bassDb ?? 0
+            settings.trebleDb = preset.trebleDb ?? 0
             settings.bands = (0..<Equalizer.bandCount).map { i in
                 BandConfig(
                     frequencyHz: preset.bandFrequencies.indices.contains(i) ? preset.bandFrequencies[i] : Equalizer.bandFrequencies[i],
@@ -142,9 +143,16 @@ final class SoundStore {
         let trimmed = name.trimmed
         if trimmed.isEmpty { return }
         let preset = EqPreset(
-            id: "custom_\(UUID().uuidString.lowercased())", name: trimmed, bandGains: settings.bands.map(\.gainDb),
-            bandFrequencies: settings.bands.map(\.frequencyHz), bandQs: settings.bands.map(\.q), filterTypes: settings.bands.map(\.filterType),
-            isCustom: true
+            id: "custom_\(UUID().uuidString.lowercased())",
+            name: trimmed,
+            bandGains: settings.mode == .smartGraphic ? settings.graphicGains : settings.bands.map(\.gainDb),
+            bandFrequencies: settings.mode == .smartGraphic ? Equalizer.graphicFrequencies : settings.bands.map(\.frequencyHz),
+            bandQs: settings.mode == .smartGraphic ? Array(repeating: Equalizer.defaultQ, count: Equalizer.bandCount) : settings.bands.map(\.q),
+            filterTypes: settings.mode == .smartGraphic ? Array(repeating: .peaking, count: Equalizer.bandCount) : settings.bands.map(\.filterType),
+            isCustom: true,
+            mode: settings.mode,
+            bassDb: settings.bassDb,
+            trebleDb: settings.trebleDb
         )
         change {
             $0.customPresets.append(preset)
