@@ -310,14 +310,11 @@ struct ReferencePlayerBackdrop: View {
                                           topMesh: isFrosted ? frame.topMesh : nil,
                                           topMeshBlur: topBlur)
                     let matchesCurrentSong = song.map { frame.id.hasPrefix($0.url.path + "|") } ?? false
-                    // Keep the player square; portrait artwork is reserved for Expanded Lyrics.
-                    let streamURL = matchesCurrentSong
-                        ? (animatedArtwork?.squareStreamURL ?? animatedArtwork?.tallStreamURL)
-                        : nil
+                    // The player consumes only the square rendition. If the provider has no
+                    // square stream, retain the static square cover instead of cropping the portrait.
+                    let streamURL = matchesCurrentSong ? animatedArtwork?.squareStreamURL : nil
                     if let streamURL, (incoming || !frames.moving), !reduceMotion {
-                        let aspect = animatedArtwork?.squareStreamURL != nil
-                            ? CGSize(width: 1, height: 1)
-                            : CGSize(width: 3, height: 4)
+                        let aspect = CGSize(width: 1, height: 1)
                         let rect = PlayerArtworkComposition.playerFrame(image: aspect, viewport: size)
                         AnimatedArtworkVideoView(url: streamURL, isPlaying: player.state.isPlaying)
                             .frame(width: rect.width, height: rect.height)
