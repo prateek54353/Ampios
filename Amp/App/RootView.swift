@@ -302,7 +302,7 @@ struct RootView: View {
             case .category(let category):
                 Group {
                     switch category {
-                    case .songs, .mostPlayed, .recentlyPlayed, .recentlyAdded, .favorites, .topRated, .lowRated, .long:
+                    case .songs, .mostPlayed, .recentlyPlayed, .favorites, .topRated, .lowRated, .long:
                         AllSongsView(category: category)
                     case .foldersHierarchy:
                         FolderHierarchyView()
