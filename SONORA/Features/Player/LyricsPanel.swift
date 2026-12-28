@@ -788,7 +788,9 @@ private struct SyncedLyricWordText: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isPlaying)) { _ in
+        // Request ProMotion's full 120 Hz cadence when the device and system allow it;
+        // 60 Hz displays naturally deliver at their own refresh rate.
+        TimelineView(.animation(minimumInterval: 1.0 / 120.0, paused: !isPlaying)) { _ in
             let livePosition = LyricsTimingPreferences.lyricsPosition(
                 playbackMs: player.displayPositionMs(), offsetMs: offsetMs
             )
