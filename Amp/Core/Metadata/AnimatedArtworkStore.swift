@@ -105,13 +105,9 @@ final class AnimatedArtworkStore {
         aspectRatio: CGFloat,
         requestedSize: CGSize
     ) async -> UIImage? {
-        guard let videoURL = await localVideoFile(
-            for: streamURL,
-            artworkID: artworkID,
-            aspectRatio: aspectRatio
-        ) else { return nil }
-
-        let asset = AVURLAsset(url: videoURL)
+        // The preview is requested before the animation is ready. Read its first frame
+        // directly from the HLS source instead of waiting for the full offline MP4 export.
+        let asset = AVURLAsset(url: streamURL)
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 1600, height: 2000)
