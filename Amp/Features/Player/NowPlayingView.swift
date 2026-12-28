@@ -963,12 +963,16 @@ struct ExpandedLyrics: View {
     @Environment(PlayerController.self) private var player
     @Environment(LibraryStore.self) private var library
     @Environment(LibraryActions.self) private var actions
+    @Environment(AnimatedArtworkStore.self) private var animatedArtworkStore
     @Environment(AppSettings.self) private var settings
     @Environment(\.palette) private var palette
     @Environment(\.playerReduceMotion) private var reduceMotion
     @AppStorage(PlayerControlPreferences.buttonScaleKey) private var buttonScale = 1.0
     @AppStorage(PlayerControlPreferences.glassButtonsKey) private var glassButtons = false
     @State private var artworkPalette = ArtworkPaletteState()
+    @State private var animatedArtwork: AnimatedArtwork?
+    @AppStorage("player.animatedArtworkEnabled") private var animatedArtworkEnabled = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isDismissing = false
     @State private var dragOffset: CGFloat = 0
 
@@ -1083,7 +1087,16 @@ struct ExpandedLyrics: View {
                 // Phase 2: Full-bleed hero artwork + foreground lyrics & controls moving together cleanly on drag.
                 ZStack(alignment: .top) {
                     if let song = liveSong {
-                        SongArtworkView(url: song.url, maxPixels: 800)
+                        Group {
+                            if animatedArtworkEnabled, let tallURL = animatedArtwork?.tallStreamURL {
+                                AnimatedArtworkVideoView(
+                                    url: tallURL,
+                                    isPlaying: state.isPlaying && scenePhase == .active && !reduceMotion
+                                )
+                            } else {
+                                SongArtworkView(url: song.url, maxPixels: 800)
+                            }
+                        }
                             .frame(width: width, height: heroTotalHeight)
                             .clipped()
                             .mask(
@@ -1254,6 +1267,13 @@ struct ExpandedLyrics: View {
             let next = await LyricsPaletteCache.shared.palette(for: url)
             guard !Task.isCancelled else { return }
             artworkPalette.set(next, for: url, revision: revision)
+        }
+        .task(id: "\(state.currentSong?.id ?? 0)|\(animatedArtworkEnabled)") {
+            animatedArtwork = nil
+            guard animatedArtworkEnabled, let song = liveSong else { return }
+            let result = await animatedArtworkStore.artwork(for: song)
+            guard !Task.isCancelled else { return }
+            animatedArtwork = result
         }
     }
 }
