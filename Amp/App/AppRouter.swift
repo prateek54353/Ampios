@@ -205,8 +205,15 @@ final class AppRouter {
         case .artist(let id): section = .library; destination = .artist(id)
         case .smartPlaylist(let title):
             section = .library
-            let category: LibraryCategory = title == SmartPlaylist.mostPlayed.rawValue ? .mostPlayed : title == SmartPlaylist.recentlyAdded.rawValue ? .recentlyAdded : .recentlyPlayed
-            destination = .category(category)
+            switch title {
+            case SmartPlaylist.mostPlayed.rawValue:
+                destination = .category(.mostPlayed)
+            case SmartPlaylist.recentlyPlayed.rawValue:
+                destination = .category(.recentlyPlayed)
+            default:
+                // Recently Added is no longer a Library category; reveal the full song list instead.
+                destination = .allSongs
+            }
         case .library: section = .library; destination = .allSongs
         case .favorites: section = .library; destination = .shelf(.favorites)
         case .vybe: section = .library; destination = .allSongs
