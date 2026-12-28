@@ -56,7 +56,7 @@ struct NativeEntityGridView<Header: View>: UIViewControllerRepresentable {
 }
 
 @MainActor
-final class NativeEntityGridController<Header: View>: UICollectionViewController, UICollectionViewDelegateFlowLayout, UICollectionViewDataSourcePrefetching {
+final class NativeEntityGridController<Header: View>: UICollectionViewController, UICollectionViewDelegateFlowLayout, UICollectionViewDataSourcePrefetching, UIGestureRecognizerDelegate {
     private static var cellID: String { "NativeEntityTileCell" }
     private static var headerID: String { "NativeEntityGridHeader" }
 
@@ -76,6 +76,11 @@ final class NativeEntityGridController<Header: View>: UICollectionViewController
     private var cachedHeaderHeight: CGFloat = 0
     private var lastLayoutWidth: CGFloat = 0
     private weak var boundScrollHandle: NativeScrollHandle?
+    private var gridColumnsOverride: Int? = {
+        let stored = UserDefaults.standard.integer(forKey: "library.grid.columns")
+        return stored >= 2 ? min(stored, 8) : nil
+    }()
+    private var resizeStartColumns = 0
 
     init(header: Header) {
         self.headerHost = UIHostingController(rootView: NativeHostedHeader(content: header))
@@ -97,6 +102,14 @@ final class NativeEntityGridController<Header: View>: UICollectionViewController
         collectionView.showsVerticalScrollIndicator = false
         collectionView.keyboardDismissMode = .interactive
         collectionView.contentInsetAdjustmentBehavior = .automatic
+        // One-finger scrolling remains native; two fingers are reserved for grid sizing.
+        collectionView.panGestureRecognizer.maximumNumberOfTouches = 1
+        let resizeGesture = UIPanGestureRecognizer(target: self, action: #selector(handleGridResize(_:)))
+        resizeGesture.minimumNumberOfTouches = 2
+        resizeGesture.maximumNumberOfTouches = 2
+        resizeGesture.cancelsTouchesInView = false
+        resizeGesture.delegate = self
+        collectionView.addGestureRecognizer(resizeGesture)
         let bottomClearance = AppNavigationMetrics.reservedHeight + 16
         collectionView.contentInset.bottom = bottomClearance
         collectionView.verticalScrollIndicatorInsets.bottom = bottomClearance
@@ -300,10 +313,51 @@ final class NativeEntityGridController<Header: View>: UICollectionViewController
                         sizeForItemAt indexPath: IndexPath) -> CGSize {
         let trailing = Spacing.gutter + (showsAlphabetPadding ? SongAlphabetMetrics.width : 0)
         let available = max(collectionView.bounds.width - Spacing.gutter - trailing, 160)
-        let columns = max(2, Int((available + Spacing.lg) / (ArtworkSize.gridMin + Spacing.lg)))
+        let columns = gridColumnsOverride ?? automaticColumnCount(available: available)
         let totalSpacing = Spacing.lg * CGFloat(columns - 1)
         let itemWidth = floor((available - totalSpacing) / CGFloat(columns))
         return CGSize(width: itemWidth, height: itemWidth + max(46, typography.gridTextHeight))
+    }
+
+
+    private func automaticColumnCount(available: CGFloat) -> Int {
+        max(2, Int((available + Spacing.lg) / (ArtworkSize.gridMin + Spacing.lg)))
+    }
+
+    @objc private func handleGridResize(_ gesture: UIPanGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            let trailing = Spacing.gutter + (showsAlphabetPadding ? SongAlphabetMetrics.width : 0)
+            let available = max(collectionView.bounds.width - Spacing.gutter - trailing, 160)
+            resizeStartColumns = gridColumnsOverride ?? automaticColumnCount(available: available)
+        case .changed:
+            // Drag up for more columns/smaller covers; drag down for fewer columns/larger covers.
+            let steps = Int((-gesture.translation(in: collectionView).y / 58).rounded())
+            let next = min(max(resizeStartColumns + steps, 2), 8)
+            guard next != gridColumnsOverride else { return }
+            gridColumnsOverride = next
+            UISelectionFeedbackGenerator().selectionChanged()
+            UIView.animate(withDuration: 0.20, delay: 0,
+                           options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.collectionView.collectionViewLayout.invalidateLayout()
+                self.collectionView.layoutIfNeeded()
+            }
+        case .ended, .cancelled, .failed:
+            UserDefaults.standard.set(gridColumnsOverride ?? 0, forKey: "library.grid.columns")
+        default:
+            break
+        }
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
+        let velocity = pan.velocity(in: collectionView)
+        return abs(velocity.y) > abs(velocity.x) * 1.15
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        false
     }
 
     // MARK: - UICollectionViewDataSourcePrefetching
