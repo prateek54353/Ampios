@@ -13,12 +13,12 @@ targets:
     sources:
       - ProbeApp.swift
       - Contract.swift
-      - ../../../Amp/Core/Common/Regex16.swift
-      - ../../../Amp/Core/Vybe/WordPieceTokenizer.swift
-      - ../../../Amp/Core/Vybe/CompactSentenceEmbedder.swift
+      - ../../../SONORA/Core/Common/Regex16.swift
+      - ../../../SONORA/Core/Vybe/WordPieceTokenizer.swift
+      - ../../../SONORA/Core/Vybe/CompactSentenceEmbedder.swift
       - path: Variants
         buildPhase: resources
-      - path: ../../../Amp/Resources/Vybe
+      - path: ../../../SONORA/Resources/Vybe
         buildPhase: resources
     settings:
       base:
@@ -32,7 +32,7 @@ targets:
     platform: iOS
     sources:
       - ProbeTests.swift
-      - path: ../../../AmpTests/Vybe/Fixtures/vybe-reference-vectors.json
+      - path: ../../../SONORATests/Vybe/Fixtures/vybe-reference-vectors.json
         buildPhase: resources
     settings:
       base:

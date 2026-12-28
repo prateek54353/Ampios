@@ -15,9 +15,9 @@ On a Mac, generate the project with `xcodegen generate`, select an installed iPh
 with `xcrun simctl list devices available`, then run:
 
 ```sh
-xcodebuild test -project Amp.xcodeproj -scheme Amp \
+xcodebuild test -project SONORA.xcodeproj -scheme Amp \
   -destination 'id=<simulator-UUID>' \
-  -only-testing:AmpTests/LibraryPerformanceTests \
+  -only-testing:SONORATests/LibraryPerformanceTests \
   -resultBundlePath /tmp/Amp-performance.xcresult CODE_SIGNING_ALLOWED=NO
 ```
 

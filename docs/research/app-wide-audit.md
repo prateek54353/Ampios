@@ -25,7 +25,7 @@ P1: puede perderse la asociación/durabilidad de datos o incumplirse una intenci
 
 ### A01 · P1 · La biblioteca puede pasar a memoria sin avisar
 
-**Código:** `Amp/App/AppServices.swift:26` abre la base persistente con `try?` y, si falla, usa `LibraryDatabase.inMemory()`. El contenedor de servicios no expone a la UI si está usando almacenamiento temporal ni la causa del fallo.
+**Código:** `SONORA/App/AppServices.swift:26` abre la base persistente con `try?` y, si falla, usa `LibraryDatabase.inMemory()`. El contenedor de servicios no expone a la UI si está usando almacenamiento temporal ni la causa del fallo.
 
 Condición: fallo de apertura/migración/acceso de la base real. La sesión puede seguir permitiendo cambios como playlists y favoritos, pero esos cambios no quedan en esa base persistente. Esto no prueba que el SQLite anterior se borre ni que el usuario ya haya sufrido una pérdida.
 
@@ -35,7 +35,7 @@ Aceptación: inyectar un fallo de apertura y comprobar el aviso, el alcance de l
 
 ### A02 · P1 · Los errores al guardar JSON se descartan
 
-**Código:** `Amp/Core/Settings/SettingsStore.swift:17`, `22`, `34`. `load()` devuelve nil tanto si falta el archivo como si existe pero no puede leerse/decodificarse. `save()` y `saveNow()` usan `try?` al escribir. Los stores ya cambiaron su estado observable antes de saber si ese estado es durable.
+**Código:** `SONORA/Core/Settings/SettingsStore.swift:17`, `22`, `34`. `load()` devuelve nil tanto si falta el archivo como si existe pero no puede leerse/decodificarse. `save()` y `saveNow()` usan `try?` al escribir. Los stores ya cambiaron su estado observable antes de saber si ese estado es durable.
 
 Condición: almacenamiento sin espacio, permisos/archivo protegido, error de codificación o JSON inválido. Puede parecer que se guardaron preferencias/cola/transiciones, pero al reiniciar volver a un estado anterior o por defecto. Una escritura posterior puede además sustituir un JSON ilegible sin conservarlo para recuperación.
 
@@ -43,7 +43,7 @@ Corrección: lectura con estados «ausente / válido / dañado / inaccesible» y
 
 ### A03 · P1 · Un inventario incompleto puede interpretarse como archivos eliminados
 
-**Código:** `LibraryScanner.audioFiles` (`Amp/Core/Library/LibraryScanner.swift:90`) devuelve un array vacío si no obtiene enumerador y omite entradas cuyas propiedades no puede leer. No usa un resultado que certifique si la enumeración terminó correctamente. `scan()` calcula ausencias y `write()` elimina esas filas de `songs` en la línea 175.
+**Código:** `LibraryScanner.audioFiles` (`SONORA/Core/Library/LibraryScanner.swift:90`) devuelve un array vacío si no obtiene enumerador y omite entradas cuyas propiedades no puede leer. No usa un resultado que certifique si la enumeración terminó correctamente. `scan()` calcula ausencias y `write()` elimina esas filas de `songs` en la línea 175.
 
 Condición: error de acceso/enumeración de la carpeta o de sus entradas. La transacción protege contra una escritura interrumpida, pero no distingue una carpeta realmente vacía de un inventario parcial obtenido sin error propagado.
 

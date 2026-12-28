@@ -22,11 +22,11 @@ jobs:
         cache-suffix: device-release
     - name: Test real file deletion boundaries
       run: |
-        xcrun swiftc Amp/Core/Model/LibraryFileDeletion.swift Tools/Tests/LibraryFileDeletion/main.swift -o "$RUNNER_TEMP/amp-file-deletion-tests"
+        xcrun swiftc SONORA/Core/Model/LibraryFileDeletion.swift Tools/Tests/LibraryFileDeletion/main.swift -o "$RUNNER_TEMP/amp-file-deletion-tests"
         "$RUNNER_TEMP/amp-file-deletion-tests"
     - name: Test scrolling waveform interactions
       run: |
-        xcrun swiftc Amp/Core/Playback/ScrollingWaveform.swift Tools/Tests/ScrollingWaveform/main.swift -o "$RUNNER_TEMP/amp-waveform-tests"
+        xcrun swiftc SONORA/Core/Playback/ScrollingWaveform.swift Tools/Tests/ScrollingWaveform/main.swift -o "$RUNNER_TEMP/amp-waveform-tests"
         "$RUNNER_TEMP/amp-waveform-tests"
     - name: Test widget storage and playback launches
       run: |
@@ -34,25 +34,25 @@ jobs:
         "$RUNNER_TEMP/amp-widget-tests"
     - name: Test cover transitions and rapid track changes
       run: |
-        xcrun swiftc Amp/Core/Playback/ArtworkSlide.swift Tools/Tests/ArtworkSlide/main.swift -o "$RUNNER_TEMP/amp-artwork-tests"
+        xcrun swiftc SONORA/Core/Playback/ArtworkSlide.swift Tools/Tests/ArtworkSlide/main.swift -o "$RUNNER_TEMP/amp-artwork-tests"
         "$RUNNER_TEMP/amp-artwork-tests"
     - name: Test crossfade duration and static waveform seeking
       run: |
-        xcrun swiftc Amp/Core/Playback/PlaybackPreferences.swift Tools/Tests/PlaybackPreferences/main.swift -o "$RUNNER_TEMP/amp-playback-preferences-tests"
+        xcrun swiftc SONORA/Core/Playback/PlaybackPreferences.swift Tools/Tests/PlaybackPreferences/main.swift -o "$RUNNER_TEMP/amp-playback-preferences-tests"
         "$RUNNER_TEMP/amp-playback-preferences-tests"
     - name: Test persistent search history and date filters
       run: |
-        xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library Amp/Core/Settings/SearchHistoryStore.swift Amp/Core/Library/SongAddedPeriod.swift Amp/Core/Playback/QueueDeletionPlan.swift Tools/Tests/SearchHistory/main.swift -o "$RUNNER_TEMP/amp-history-tests"
+        xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library SONORA/Core/Settings/SearchHistoryStore.swift SONORA/Core/Library/SongAddedPeriod.swift SONORA/Core/Playback/QueueDeletionPlan.swift Tools/Tests/SearchHistory/main.swift -o "$RUNNER_TEMP/amp-history-tests"
         "$RUNNER_TEMP/amp-history-tests"
     - name: Test temporary audio sharing and cleanup
       run: |
-        xcrun swiftc Amp/Core/Common/PreparedAudioShare.swift Tools/Tests/AudioShare/main.swift -o "$RUNNER_TEMP/amp-share-tests"
+        xcrun swiftc SONORA/Core/Common/PreparedAudioShare.swift Tools/Tests/AudioShare/main.swift -o "$RUNNER_TEMP/amp-share-tests"
         "$RUNNER_TEMP/amp-share-tests"
     - name: Test release detection against GitHub
       env:
         AMP_CI_GITHUB_TOKEN: ${{ github.token }}
       run: |
-        xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library Amp/Core/Common/HTTPClient.swift Amp/Core/Settings/ReleaseChecker.swift Tools/Tests/ReleaseChecker/main.swift -o "$RUNNER_TEMP/amp-release-tests"
+        xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library SONORA/Core/Common/HTTPClient.swift SONORA/Core/Settings/ReleaseChecker.swift Tools/Tests/ReleaseChecker/main.swift -o "$RUNNER_TEMP/amp-release-tests"
         "$RUNNER_TEMP/amp-release-tests"
     - name: Verify light and dark brand assets
       run: python3 Tools/verify_brand_assets.py
@@ -60,7 +60,7 @@ jobs:
       run: |
         set -o pipefail
         mkdir -p build
-        if ! xcodebuild build -project Amp.xcodeproj -scheme Amp -configuration Release \
+        if ! xcodebuild build -project SONORA.xcodeproj -scheme Amp -configuration Release \
           -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
           MARKETING_VERSION="1.1.${GITHUB_RUN_NUMBER}" AMP_RELEASE_TAG="v1.1.${GITHUB_RUN_NUMBER}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > build/compile.log 2>&1; then
@@ -85,8 +85,8 @@ jobs:
         test -d dist/Payload/Amp.app/PlugIns/AmpPlayerWidget.appex
         test -d dist/Payload/Amp.app/Metadata.appintents
         test -d dist/Payload/Amp.app/PlugIns/AmpPlayerWidget.appex/Metadata.appintents
-        test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' dist/Payload/Amp.app/Info.plist)" = "amp"
-        test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' dist/Payload/Amp.app/PlugIns/AmpPlayerWidget.appex/Info.plist)" = "amp Player"
+        test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' dist/Payload/Amp.app/Info.plist)" = "SONORA"
+        test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' dist/Payload/Amp.app/PlugIns/AmpPlayerWidget.appex/Info.plist)" = "SONORA Player"
         # Carry the requested App Groups in both executables so a re-signer can
         # preserve/remap them. Ad-hoc signatures do not grant device permissions.
         app=dist/Payload/Amp.app
@@ -246,8 +246,8 @@ jobs:
     - without-animated-art
     - 'personal-build/**'
     paths:
-    - Amp/**
-    - AmpPlayerWidget/**
+    - SONORA/**
+    - SONORAPlayerWidget/**
     - WidgetShared/**
     - Support/**
     - project.yml
@@ -265,8 +265,8 @@ jobs:
     - Tools/Tests/ScrollingWaveform/**
     - Tools/Tests/PlayerWidget/**
     - Tools/Tests/ArtworkSlide/**
-    - AmpInteractionTests/**
-    - AmpTests/Playback/PlayerRenderingTests.swift
+    - SONORAInteractionTests/**
+    - SONORATests/Playback/PlayerRenderingTests.swift
   workflow_dispatch:
     inputs:
       artifact_run:

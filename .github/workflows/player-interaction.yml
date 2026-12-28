@@ -51,8 +51,8 @@ jobs:
         cache-suffix: simulator-debug
     - name: Parse native gesture and rendering test sources
       run: |
-        xcrun swiftc -frontend -parse AmpInteractionTests/LibraryInteractionTests.swift
-        xcrun swiftc -frontend -parse AmpTests/Playback/PlayerRenderingTests.swift
+        xcrun swiftc -frontend -parse SONORAInteractionTests/LibraryInteractionTests.swift
+        xcrun swiftc -frontend -parse SONORATests/Playback/PlayerRenderingTests.swift
     - name: Create the interaction simulator
       run: |
         newest_ios_runtime() {
@@ -78,7 +78,7 @@ jobs:
     - name: Compile app and both test bundles once
       id: simulator-build
       run: |
-        if ! xcodebuild build-for-testing -project Amp.xcodeproj -scheme Amp -configuration Debug \
+        if ! xcodebuild build-for-testing -project SONORA.xcodeproj -scheme Amp -configuration Debug \
           -destination "id=$UI_SIMULATOR_ID" -derivedDataPath build/DerivedData \
           -clonedSourcePackagesDirPath build/SourcePackages CODE_SIGNING_ALLOWED=NO \
           > build/simulator-build.log 2>&1; then
@@ -93,23 +93,23 @@ jobs:
         defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
         open -a Simulator --args -CurrentDeviceUDID "$UI_SIMULATOR_ID"
         xcrun simctl bootstatus "$UI_SIMULATOR_ID" -b
-        if ! xcodebuild test-without-building -project Amp.xcodeproj -scheme Amp -configuration Debug \
+        if ! xcodebuild test-without-building -project SONORA.xcodeproj -scheme Amp -configuration Debug \
           -destination "id=$UI_SIMULATOR_ID" -derivedDataPath build/DerivedData \
           -clonedSourcePackagesDirPath build/SourcePackages CODE_SIGNING_ALLOWED=NO \
-          -only-testing:AmpTests/PlayerButtonActionTests \
-          -only-testing:AmpTests/AppNavigationTests \
-          -only-testing:AmpTests/AppRebrandTests \
-          -only-testing:AmpTests/TransferCoreTests \
-          -only-testing:AmpTests/TransferRouterTests \
-          -only-testing:AmpTests/ForegroundTransferTests \
-          -only-testing:AmpTests/SongFileDetailsTests \
-          -only-testing:AmpTests/PlaybackSourceTests \
-          -only-testing:AmpTests/ReleaseAndDiscoveryTests \
-          -only-testing:AmpTests/LibrarySearchTests \
-          -only-testing:AmpTests/LibraryCategoryTests \
-          -only-testing:AmpTests/PlaybackPresentationTests \
-          -only-testing:AmpTests/AudioEngineTests/testManualTrackSwitchPreparesTheOtherDeckBeforeReleasingAudio \
-          -only-testing:AmpTests/AudioEngineTests/testConfiguredManualCrossfadeKeepsTheOutgoingDeckForItsDuration \
+          -only-testing:SONORATests/PlayerButtonActionTests \
+          -only-testing:SONORATests/AppNavigationTests \
+          -only-testing:SONORATests/AppRebrandTests \
+          -only-testing:SONORATests/TransferCoreTests \
+          -only-testing:SONORATests/TransferRouterTests \
+          -only-testing:SONORATests/ForegroundTransferTests \
+          -only-testing:SONORATests/SongFileDetailsTests \
+          -only-testing:SONORATests/PlaybackSourceTests \
+          -only-testing:SONORATests/ReleaseAndDiscoveryTests \
+          -only-testing:SONORATests/LibrarySearchTests \
+          -only-testing:SONORATests/LibraryCategoryTests \
+          -only-testing:SONORATests/PlaybackPresentationTests \
+          -only-testing:SONORATests/AudioEngineTests/testManualTrackSwitchPreparesTheOtherDeckBeforeReleasingAudio \
+          -only-testing:SONORATests/AudioEngineTests/testConfiguredManualCrossfadeKeepsTheOutgoingDeckForItsDuration \
           -parallel-testing-enabled NO \
           -retry-tests-on-failure -test-iterations 2 \
           -resultBundlePath build/PlayerButtonResults.xcresult > build/player-button-tests.log 2>&1; then
@@ -192,56 +192,56 @@ jobs:
         start_glass_recording
         if [ "${{ inputs.scope }}" = 'navigation-alignment-only' ]; then
           test_filters=(
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testGlassContactKeepsButtonActionsAndCancelsVerticalExit
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testNativeMenuSettingsWorksAfterWifiTransferWithoutSwitchingTabs
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testGlassContactKeepsButtonActionsAndCancelsVerticalExit
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testNativeMenuSettingsWorksAfterWifiTransferWithoutSwitchingTabs
           )
         elif [ "${{ inputs.scope }}" = 'artist-motion-only' ]; then
           test_filters=(
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testArtistPortraitScrollReturnsWithoutMovingNavigationOrBlockingActions
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testArtistPortraitScrollReturnsWithoutMovingNavigationOrBlockingActions
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
           )
         elif [ "${{ inputs.scope }}" = 'library-reveal-only' ]; then
           test_filters=(
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
           )
         elif [ "${{ inputs.scope }}" = 'library-editor-only' ]; then
           test_filters=(
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
           )
         elif [ "${{ inputs.scope }}" = 'library-only' ]; then
           test_filters=(
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testMiniPlayerScrubsAndSwipesWithoutOpeningThePlayer
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testCoverSwipesChangeTracksAndVerticalPullClosesPlayer
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testSongsHistoryPersistsAndSelectionAddsToPlaylistAndConfirmsDeletion
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testUnifiedNavigationKeepsSearchWhenToolsCloseAndAppReturns
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testMiniPlayerScrubsAndSwipesWithoutOpeningThePlayer
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testCoverSwipesChangeTracksAndVerticalPullClosesPlayer
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testSongsHistoryPersistsAndSelectionAddsToPlaylistAndConfirmsDeletion
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testUnifiedNavigationKeepsSearchWhenToolsCloseAndAppReturns
           )
         else
           test_filters=(
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testWaveformDragSeeksInBothDirectionsAndNewTrackStartsFresh
-            -only-testing:AmpInteractionTests/LibraryInteractionTests/testStaticWaveformUsesFullSongCoordinatesAndRestoresControls
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testWaveformDragSeeksInBothDirectionsAndNewTrackStartsFresh
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testStaticWaveformUsesFullSongCoordinatesAndRestoresControls
           )
           if [ "${{ inputs.scope }}" = 'full-player' ]; then
             test_filters+=(
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testMissingArtworkHasReadableTitleInLightAndDarkMode
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testIntroductionShowsSixFeaturePagesAndFinishes
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testGlassContactKeepsButtonActionsAndCancelsVerticalExit
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testNativeMenuSettingsWorksAfterWifiTransferWithoutSwitchingTabs
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testMiniPlayerScrubsAndSwipesWithoutOpeningThePlayer
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testCoverSwipesChangeTracksAndVerticalPullClosesPlayer
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testLargeTransportChangesTracksAndSmallTransportSeeksWithinTheTrack
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testSongsHistoryPersistsAndSelectionAddsToPlaylistAndConfirmsDeletion
-              -only-testing:AmpInteractionTests/LibraryInteractionTests/testUnifiedNavigationKeepsSearchWhenToolsCloseAndAppReturns
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testMissingArtworkHasReadableTitleInLightAndDarkMode
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testIntroductionShowsSixFeaturePagesAndFinishes
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testGlassContactKeepsButtonActionsAndCancelsVerticalExit
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testNativeMenuSettingsWorksAfterWifiTransferWithoutSwitchingTabs
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testMiniPlayerScrubsAndSwipesWithoutOpeningThePlayer
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testCoverSwipesChangeTracksAndVerticalPullClosesPlayer
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLargeTransportChangesTracksAndSmallTransportSeeksWithinTheTrack
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testSongsHistoryPersistsAndSelectionAddsToPlaylistAndConfirmsDeletion
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testUnifiedNavigationKeepsSearchWhenToolsCloseAndAppReturns
             )
           fi
         fi
         run_interactions() {
-          xcodebuild test-without-building -project Amp.xcodeproj -scheme Amp -configuration Debug \
+          xcodebuild test-without-building -project SONORA.xcodeproj -scheme Amp -configuration Debug \
           -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
           -destination "id=$UI_SIMULATOR_ID" -resultBundlePath build/InteractionResults.xcresult \
           CODE_SIGNING_ALLOWED=NO "${test_filters[@]}" \
@@ -293,11 +293,11 @@ jobs:
           xcrun simctl boot "$UI_SIMULATOR_ID"
           xcrun simctl bootstatus "$UI_SIMULATOR_ID" -b > build/unit-boot.log 2>&1
         fi
-        if ! xcodebuild test-without-building -project Amp.xcodeproj -scheme Amp -configuration Debug \
+        if ! xcodebuild test-without-building -project SONORA.xcodeproj -scheme Amp -configuration Debug \
           -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
           -destination "id=$UI_SIMULATOR_ID" -resultBundlePath build/BlendResults.xcresult \
-          CODE_SIGNING_ALLOWED=NO -only-testing:AmpTests/PlayerRenderingTests \
-          -only-testing:AmpTests/CarouselMotionTests \
+          CODE_SIGNING_ALLOWED=NO -only-testing:SONORATests/PlayerRenderingTests \
+          -only-testing:SONORATests/CarouselMotionTests \
           -parallel-testing-enabled NO > build/blend-tests.log 2>&1; then
           python3 Tools/report_native_interactions.py build/blend-tests.log
           tail -n 35 build/blend-tests.log

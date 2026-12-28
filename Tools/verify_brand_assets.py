@@ -5,9 +5,9 @@ import json
 import struct
 from pathlib import Path
 
-assets = Path(__file__).resolve().parents[1] / 'Amp' / 'Assets.xcassets'
+assets = Path(__file__).resolve().parents[1] / 'SONORA' / 'Assets.xcassets'
 by_catalog = []
-for catalog in ['AppIcon.appiconset', 'AmpLogo.imageset']:
+for catalog in ['AppIcon.appiconset', 'SONORAMark.imageset']:
     root = assets / catalog
     entries = json.loads((root / 'Contents.json').read_text())['images']
     light = [entry for entry in entries if not entry.get('appearances')]
@@ -23,7 +23,7 @@ for catalog in ['AppIcon.appiconset', 'AmpLogo.imageset']:
         digest = hashlib.sha256(data).hexdigest()
         digests.append(digest)
         print(f'{catalog} {appearance}: 1024x1024 RGB, SHA-256 {digest}')
-    assert digests[0] != digests[1], f'{catalog}: dark must have its own artwork'
+    assert digests[0] == digests[1], f'{catalog}: both appearances must use the fixed SONORA mark'
     by_catalog.append(digests)
 assert by_catalog[0] == by_catalog[1], 'Home Screen and in-app logos must use the same master images'
-print('Brand asset validation passed: both appearances are opaque and consistent.')
+print('Brand asset validation passed: the supplied fixed mark is opaque and consistent across both appearances.')

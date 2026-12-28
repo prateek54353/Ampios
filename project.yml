@@ -1,6 +1,6 @@
-name: Amp
+name: SONORA
 options:
-  bundleIdPrefix: com.amp
+  bundleIdPrefix: com.prateek.sonora
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -25,7 +25,7 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: Amp
+      - path: SONORA
         excludes: [Resources/Vybe]
       - path: WidgetShared
     dependencies:
@@ -39,7 +39,7 @@ targets:
         product: vorbis
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.amp
+        PRODUCT_BUNDLE_IDENTIFIER: com.prateek.sonora
         CODE_SIGN_ENTITLEMENTS: Support/Amp.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Support/Amp-Bridging-Header.h
         HEADER_SEARCH_PATHS: "$(inherited) $(SRCROOT)"
@@ -59,7 +59,7 @@ targets:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: AmpTests
+      - path: SONORATests
         # VYBE discovery and its bundled encoder were retired together. Keep its
         # real-model benchmark source for the standalone probe, outside app tests.
         excludes: [Vybe/CompactSentenceEmbedderTests.swift]
@@ -72,7 +72,7 @@ targets:
   AmpInteractionTests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [AmpInteractionTests]
+    sources: [SONORAInteractionTests]
     dependencies:
       - target: Amp
     settings:
@@ -83,10 +83,10 @@ targets:
   AmpPlayerWidget:
     type: app-extension
     platform: iOS
-    sources: [AmpPlayerWidget, WidgetShared]
+    sources: [SONORAPlayerWidget, WidgetShared]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.amp.playerwidget
+        PRODUCT_BUNDLE_IDENTIFIER: com.prateek.sonora.playerwidget
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) AMP_WIDGET_EXTENSION"
         INFOPLIST_FILE: Support/WidgetInfo.plist
         CODE_SIGN_ENTITLEMENTS: Support/AmpPlayerWidget.entitlements

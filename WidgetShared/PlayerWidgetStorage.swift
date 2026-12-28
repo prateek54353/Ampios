@@ -2,16 +2,16 @@ import Foundation
 
 /// Both targets resolve the same provisioned group, including identifiers renamed by a signer.
 enum PlayerWidgetStorage {
-    static let defaultGroup = "group.com.amp.player"
+    static let defaultGroup = "group.com.prateek.sonora"
     static let legacyGroup = "group.com.erhu.player"
 
     static func identifiers(profile: Data?, configured: String = defaultGroup) -> [String] {
         let groups = profile.flatMap(profileGroups) ?? []
         let matching = groups.filter {
-            !$0.contains("*") && ($0 == configured || $0.contains("com.amp.player") || $0.contains("com.erhu.player"))
+            !$0.contains("*") && ($0 == configured || $0.contains("com.prateek.sonora") || $0.contains("com.amp.player") || $0.contains("com.erhu.player"))
         }
         var result: [String] = []
-        for group in matching + [configured, legacyGroup] where !result.contains(group) { result.append(group) }
+        for group in matching + [configured, "group.com.amp.player", legacyGroup] where !result.contains(group) { result.append(group) }
         return result
     }
 

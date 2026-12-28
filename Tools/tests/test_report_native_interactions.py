@@ -20,7 +20,7 @@ class NativeInteractionReportTests(unittest.TestCase):
     def test_compilation_failure_before_tests_is_visible_without_dumping_log(self):
         result = self.report(
             "arbitrary runner environment data must not be published\n"
-            "/checkout/Amp/App/InteractionProbeView.swift:71:22: error: cannot convert "
+            "/checkout/SONORA/App/InteractionProbeView.swift:71:22: error: cannot convert "
             "value of type 'KeyPath<EnvironmentValues, Bool>' to expected argument "
             "type 'WritableKeyPath<EnvironmentValues, Bool>'\n")
         self.assertIn("::error::/InteractionProbeView.swift:71:22: error:", result)

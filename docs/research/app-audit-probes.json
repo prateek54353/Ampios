@@ -44,11 +44,11 @@
     "result": "The Z group is split across rows 0 and 2; the alphabetical rail is not a contiguous section index"
   },
   "source_sha256": {
-    "Amp/Core/Database/LibraryDatabase.swift": "f982fa5c43ae26444ca948a4240bdde5d66a1edde7746f60f006c93d160e1a6d",
-    "Amp/Core/Library/LibraryScanner.swift": "d8f43057b08a0bcb6f274c96c76aef9393c2e593c15f85c64db3a1d723d354e2",
-    "Amp/Core/Library/ArtistIdentity.swift": "926867847e73d9600f374134b45f7e401ef19810cd56bb773b7174385743e903",
-    "Amp/Core/Playback/PlayerController.swift": "9d1850547746a03d2c00dff4d83d30a740089602b05fbf98c3b21416f75c7abd",
-    "Amp/Core/Playback/AudioEngine.swift": "58a31855e065af77824b0f4eba07d182e5b0475db1f2c13211aac3b3941de2f3",
-    "Amp/Features/Library/SongAlphabetNavigation.swift": "5313f01661e7694e11b7132ff0c88c72e7cd7c0274340dab801caa1df32e1ef8"
+    "SONORA/Core/Database/LibraryDatabase.swift": "f982fa5c43ae26444ca948a4240bdde5d66a1edde7746f60f006c93d160e1a6d",
+    "SONORA/Core/Library/LibraryScanner.swift": "d8f43057b08a0bcb6f274c96c76aef9393c2e593c15f85c64db3a1d723d354e2",
+    "SONORA/Core/Library/ArtistIdentity.swift": "926867847e73d9600f374134b45f7e401ef19810cd56bb773b7174385743e903",
+    "SONORA/Core/Playback/PlayerController.swift": "9d1850547746a03d2c00dff4d83d30a740089602b05fbf98c3b21416f75c7abd",
+    "SONORA/Core/Playback/AudioEngine.swift": "58a31855e065af77824b0f4eba07d182e5b0475db1f2c13211aac3b3941de2f3",
+    "SONORA/Features/Library/SongAlphabetNavigation.swift": "5313f01661e7694e11b7132ff0c88c72e7cd7c0274340dab801caa1df32e1ef8"
   }
 }

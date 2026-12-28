@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>AmpWidgetAppGroup</key>
-	<string>group.com.amp.player</string>
+	<string>group.com.prateek.sonora</string>
 	<key>CFBundleDisplayName</key>
-	<string>amp Player</string>
+	<string>SONORA Player</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

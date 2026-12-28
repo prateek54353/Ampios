@@ -30,14 +30,14 @@ def identity(text, basis, prime):
 
 
 def rename_probe():
-    schema_source = read('Amp/Core/Database/LibraryDatabase.swift')
+    schema_source = read('SONORA/Core/Database/LibraryDatabase.swift')
     match = re.search(r'private static let schemaV1 = """(.*?)"""', schema_source, re.S)
     if not match:
         raise ValueError('Database schema changed')
-    algorithm = read('Amp/Core/Library/ArtistIdentity.swift')
+    algorithm = read('SONORA/Core/Library/ArtistIdentity.swift')
     basis = int(re.search(r'offsetBasis: UInt64 = (0x[0-9A-Fa-f_]+)', algorithm).group(1).replace('_', ''), 16)
     prime = int(re.search(r'prime: UInt64 = ([0-9_]+)', algorithm).group(1).replace('_', ''))
-    scanner = read('Amp/Core/Library/LibraryScanner.swift')
+    scanner = read('SONORA/Core/Library/LibraryScanner.swift')
     assert 'IdentityHash.of("file:\\(path)")' in scanner
     assert 'DELETE FROM songs WHERE id IN' in scanner
     old = identity('file:track.mp3', basis, prime)
@@ -78,12 +78,12 @@ def rename_probe():
 
 
 def sleep_probe():
-    source = read('Amp/Core/Playback/PlayerController.swift')
+    source = read('SONORA/Core/Playback/PlayerController.swift')
     finish = method(source, 'entryFinished')
     assert finish.index('guard entryId == state.currentEntry?.id') < finish.index('if sleepTimerEndOfTrack')
     for name in ['checkTransition', 'reevaluateTransition', 'checkGapless']:
         assert 'sleepTimerEndOfTrack' not in method(source, name), 'Sleep transition policy changed; review probe'
-    engine = read('Amp/Core/Playback/AudioEngine.swift')
+    engine = read('SONORA/Core/Playback/AudioEngine.swift')
     completion = method(engine, 'segmentFinished')
     assert completion.index('if deck === other') < completion.index('onEntryFinished?')
     assert 'return' in completion[completion.index('if deck === other'):completion.index('onEntryFinished?')]
@@ -97,7 +97,7 @@ def sleep_probe():
 
 
 def alphabet_probe():
-    source = read('Amp/Features/Library/SongAlphabetNavigation.swift')
+    source = read('SONORA/Features/Library/SongAlphabetNavigation.swift')
     assert 'if result[letter] == nil { result[letter] = index }' in source
     titles = ['Zulu', 'Alpha', 'Zebra', 'Beta']
     anchors = {}
@@ -114,10 +114,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
-    files = ['Amp/Core/Database/LibraryDatabase.swift', 'Amp/Core/Library/LibraryScanner.swift',
-             'Amp/Core/Library/ArtistIdentity.swift', 'Amp/Core/Playback/PlayerController.swift',
-             'Amp/Core/Playback/AudioEngine.swift',
-             'Amp/Features/Library/SongAlphabetNavigation.swift']
+    files = ['SONORA/Core/Database/LibraryDatabase.swift', 'SONORA/Core/Library/LibraryScanner.swift',
+             'SONORA/Core/Library/ArtistIdentity.swift', 'SONORA/Core/Playback/PlayerController.swift',
+             'SONORA/Core/Playback/AudioEngine.swift',
+             'SONORA/Features/Library/SongAlphabetNavigation.swift']
     report = dict(scope='Audit evidence; no app files or user data are modified',
                   rename=rename_probe(), end_of_track_timer=sleep_probe(), alphabet=alphabet_probe(),
                   source_sha256={p: hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in files})

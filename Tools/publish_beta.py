@@ -140,7 +140,7 @@ def prepare_assets(tag, builds, destination):
         for path in sorted((ROOT / "ThirdParty").rglob("*")):
             if path.is_file():
                 archive.write(path, path.relative_to(ROOT))
-        archive.write(ROOT / "Amp/Resources/Vybe/vybe-model-license.txt", "vybe-model-license.txt")
+        archive.write(ROOT / "SONORA/Resources/Vybe/vybe-model-license.txt", "vybe-model-license.txt")
     manifest = {"tag": tag, "repository": REPOSITORY, "builds": builds,
                 "source_note": "Each source archive is the built commit, with the current LICENSE and permission record."}
     (destination / "build-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

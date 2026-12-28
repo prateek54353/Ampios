@@ -5,7 +5,7 @@
 	<key>MusicHapticsSupported</key>
 	<true/>
 	<key>AmpWidgetAppGroup</key>
-	<string>group.com.amp.player</string>
+	<string>group.com.prateek.sonora</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleLocalizations</key>
@@ -25,7 +25,7 @@
 		<string>tr</string>
 	</array>
 	<key>CFBundleDisplayName</key>
-	<string>amp</string>
+	<string>SONORA</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -33,7 +33,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>amp</string>
+	<string>SONORA</string>
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
@@ -119,9 +119,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.amp.player</string>
+			<string>com.prateek.sonora</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>sonora</string>
 				<string>amp</string>
 				<string>erhu</string>
 			</array>
@@ -129,6 +130,7 @@
 	</array>
 	<key>NSUserActivityTypes</key>
 	<array>
+		<string>com.prateek.sonora.nowplaying</string>
 		<string>com.amp.nowplaying</string>
 		<string>com.erhu.nowplaying</string>
 	</array>

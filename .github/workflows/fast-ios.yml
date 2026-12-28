@@ -5,8 +5,8 @@ on:
     branches:
       - 'personal-build/**'
     paths:
-      - 'Amp/**'
-      - 'AmpPlayerWidget/**'
+      - 'SONORA/**'
+      - 'SONORAPlayerWidget/**'
       - 'WidgetShared/**'
       - 'Support/**'
       - 'project.yml'
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -o pipefail
           if ! xcodebuild build \
-            -project Amp.xcodeproj \
+            -project SONORA.xcodeproj \
             -scheme Amp \
             -configuration Debug \
             -destination 'generic/platform=iOS' \

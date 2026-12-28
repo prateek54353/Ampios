@@ -21,7 +21,7 @@ def main():
     from sentence_transformers import SentenceTransformer
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from export_vybe_model import SentenceModel, validate_compression
-    expected_vocab = Path(__file__).resolve().parents[2] / 'Amp/Resources/Vybe/vybe-vocab.txt'
+    expected_vocab = Path(__file__).resolve().parents[2] / 'SONORA/Resources/Vybe/vybe-vocab.txt'
     vocab = args.source / 'vocab.txt'
     if vocab.read_bytes() != expected_vocab.read_bytes():
         p.error('Vocabulary differs from the iOS tokenizer. Do not replace the app model with this export.')

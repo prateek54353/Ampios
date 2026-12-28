@@ -229,11 +229,11 @@ Estas son pruebas de aceptación propuestas. Esta auditoría se ha realizado ley
 
 ## Código principal revisado
 
-- `Amp/Features/Settings/SettingsView.swift`: raíz (28), Appearance (245), Player background (444), Visualizer (980), Library (1040), Metadata (1095), About (1113), widget (1174), Audio (1250), Playback (1305).
-- `Amp/Core/Settings/AppSettings.swift`, `SettingsStore.swift`, `PlayerBackgroundSettings.swift`, `AppTypeface.swift`, `ReleaseChecker.swift`.
-- `Amp/App/AppBottomBar.swift`, `AppRouter.swift`, `RootView.swift`, `HomeScreenQuickActions.swift` y `ToolView.swift`.
-- `Amp/Features/Library/LibraryCustomizationView.swift`, `LibraryPages.swift`, `AllSongsView.swift` y `SearchView.swift`.
-- `Amp/Features/Settings/EqualizerView.swift`, `ReleaseCheckView.swift`.
-- `Amp/Core/Playback/PlaybackPreferences.swift`, `PlayerController.swift`, `Amp/Core/Model/Transition.swift`.
-- `Amp/Features/Player/LyricsPanel.swift`, `Amp/Core/Lyrics/LyricsTimingPreferences.swift`.
-- `AmpPlayerWidget/AmpPlayerWidget.swift`.
+- `SONORA/Features/Settings/SettingsView.swift`: raíz (28), Appearance (245), Player background (444), Visualizer (980), Library (1040), Metadata (1095), About (1113), widget (1174), Audio (1250), Playback (1305).
+- `SONORA/Core/Settings/AppSettings.swift`, `SettingsStore.swift`, `PlayerBackgroundSettings.swift`, `AppTypeface.swift`, `ReleaseChecker.swift`.
+- `SONORA/App/AppBottomBar.swift`, `AppRouter.swift`, `RootView.swift`, `HomeScreenQuickActions.swift` y `ToolView.swift`.
+- `SONORA/Features/Library/LibraryCustomizationView.swift`, `LibraryPages.swift`, `AllSongsView.swift` y `SearchView.swift`.
+- `SONORA/Features/Settings/EqualizerView.swift`, `ReleaseCheckView.swift`.
+- `SONORA/Core/Playback/PlaybackPreferences.swift`, `PlayerController.swift`, `SONORA/Core/Model/Transition.swift`.
+- `SONORA/Features/Player/LyricsPanel.swift`, `SONORA/Core/Lyrics/LyricsTimingPreferences.swift`.
+- `SONORAPlayerWidget/AmpPlayerWidget.swift`.

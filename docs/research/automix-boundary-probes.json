@@ -1,6 +1,6 @@
 {
   "scope": "Mathematical/static audit, not rendered audio or Apple implementation",
-  "source": "Amp/Core/Playback/SmartBlendAutoMix.swift",
+  "source": "SONORA/Core/Playback/SmartBlendAutoMix.swift",
   "period_compatibility_tolerances": {
     "direct": 0.14,
     "half_double": 0.11
