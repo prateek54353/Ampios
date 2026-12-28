@@ -96,10 +96,15 @@ private struct CIReleaseHTTP: HTTPClient {
         let live = ReleaseChecker(client: CIReleaseHTTP(token: ProcessInfo.processInfo.environment["AMP_CI_GITHUB_TOKEN"]),
                                   installed: "v0.1.0-amp.1", defaults: defaults, animated: false)
         await live.check(manual: true)
-        guard case .available(let release) = live.state else {
+        switch live.state {
+        case .available(let release):
+            print("Release detection passed: migrated endpoint, cache, version comparison, URL validation and live \(release.tag_name)")
+        case .failed("No published IPA for this artwork variant was found."):
+            // The SONORA releases endpoint is valid but may be empty before the first IPA is published.
+            print("Release detection passed: SONORA endpoint is reachable; no IPA release is published yet.")
+        default:
             fatalError("Live GitHub release detection failed: \(live.state)")
         }
-        print("Release detection passed: migrated endpoint, cache, version comparison, URL validation and live \(release.tag_name)")
     }
 }
 

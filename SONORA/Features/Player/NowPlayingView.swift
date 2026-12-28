@@ -31,9 +31,7 @@ struct NowPlayingView: View {
     @State private var showsMarks = false
     @State private var marksRevision = 0
     @State private var showsVisualizer = false
-    @State private var showsAudioDetails = false
-    @State private var showsPipelineSummary = false
-    @State private var pipelineSummary = ""
+    @State private var showsPipeline = false
     @State private var showsEqualizer = false
     @State private var showsSleepTimer = false
     @State private var showsOptionsCard = false
@@ -250,15 +248,13 @@ struct NowPlayingView: View {
                 .environment(\.palette, nowPlayingSheetPalette)
                 .preferredColorScheme(themeScheme)
         }
-        .sheet(isPresented: $showsAudioDetails) {
-            AudioDetailsView()
+        .sheet(isPresented: $showsPipeline) {
+            AudioPipelineView()
                 .environment(\.palette, nowPlayingSheetPalette)
                 .preferredColorScheme(themeScheme)
-        }
-        .alert(L("Audio pipeline"), isPresented: $showsPipelineSummary) {
-            Button(L("Done"), role: .cancel) {}
-        } message: {
-            Text(pipelineSummary)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.hidden)
+                .presentationCornerRadius(30)
         }
         .fullScreenCover(isPresented: $showsEqualizer) {
             PlayerEqualizerView()
@@ -729,20 +725,7 @@ struct NowPlayingView: View {
             technicalBadgeMode = (technicalBadgeMode + 1) % 5
         }
         .onLongPressGesture {
-            if technicalBadgeMode % 5 == 0 {
-                let output = OutputDiagnostics.current()
-                let sourceRate = song.sampleRate > 0 ? MediaFormats.sampleRateText(song.sampleRate) : L("Unknown")
-                let outputRate = output.sampleRateHz.map(MediaFormats.sampleRateText) ?? L("Unknown")
-                let route = output.route.map(\.typeName).joined(separator: ", ")
-                let routeName = route.isEmpty ? L("System output") : route
-                let processing = player.engine.bitPerfectEnabled
-                    ? L("Bit-Perfect mode; EQ and transition processing bypassed")
-                    : L("Core Audio decode → SONORA EQ and transition processing")
-                pipelineSummary = "\(L("Source")): \(song.url.pathExtension.uppercased()) · \(sourceRate) · \(song.bitrate > 0 ? MediaFormats.bitrateText(song.bitrate) : L("Unknown bitrate"))\n\(L("Processing")): \(processing)\n\(L("Output")): \(outputRate) · \(routeName)"
-                showsPipelineSummary = true
-            } else {
-                showsAudioDetails = true
-            }
+            showsPipeline = true
         }
     }
 

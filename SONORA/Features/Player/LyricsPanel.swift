@@ -638,8 +638,9 @@ struct SyncedLyricsView: View {
     private func lineText(_ line: LyricLine, index: Int, current: Int, position: Int64) -> some View {
         let isCurrent = current >= 0 && lines.indices.contains(current) && line.timeMs == lines[current].timeMs
         let distance = abs(index - current)
-        let text = line.text.isEmpty ? "♪" : line.text
-        let wordTimed = isCurrent && !(line.words?.isEmpty ?? true)
+        let bracketed = BracketedLyricContent.split(text: line.text, words: line.words)
+        let text = bracketed.primary.isEmpty ? "♪" : bracketed.primary
+        let wordTimed = isCurrent && !(bracketed.words?.isEmpty ?? true)
         let vocalistAlignment: HorizontalAlignment = line.vocalist == 2 ? .trailing : .leading
         let vocalistFrameAlignment: Alignment = line.vocalist == 2 ? .trailing : .leading
         let fontSize: CGFloat = compact ? 17 : (immersive ? 30 : 22)
@@ -685,7 +686,7 @@ struct SyncedLyricsView: View {
             return 1.8
         }()
         return VStack(alignment: vocalistAlignment, spacing: compact ? 2 : 5) {
-            if wordTimed, let words = line.words {
+            if wordTimed, let words = bracketed.words {
                 SyncedLyricWordText(
                     text: text,
                     words: words,
@@ -709,6 +710,14 @@ struct SyncedLyricsView: View {
                     .foregroundStyle(isCurrent ? (immersive ? Color.white : palette.onSurface) : inactiveColor)
                     .multilineTextAlignment(line.vocalist == 2 ? .trailing : .leading)
             }
+            if !bracketed.aside.isEmpty {
+                Text(bracketed.aside)
+                    .font(compact ? .system(size: 13, weight: .medium)
+                          : (immersive ? .system(size: 19, weight: .semibold) : .callout.weight(.medium)))
+                    .foregroundStyle(isCurrent ? (immersive ? Color.white.opacity(0.74) : palette.onSurfaceVariant) : inactiveColor)
+                    .multilineTextAlignment(line.vocalist == 2 ? .trailing : .leading)
+                    .frame(maxWidth: .infinity, alignment: vocalistFrameAlignment)
+            }
             if let translated = translations[index], !line.text.isEmpty {
                 Text(translated)
                     .font(compact ? .subheadline.weight(.medium) : (immersive ? .system(size: 18, weight: .medium) : .callout.weight(.medium)))
@@ -720,6 +729,54 @@ struct SyncedLyricsView: View {
         .blur(radius: lineBlur)
         .scaleEffect(isCurrent || compact || immersive ? 1 : 0.96, anchor: line.vocalist == 2 ? .trailing : .leading)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: isCurrent)
+    }
+}
+
+/// Moves parenthetical and square/curly bracket ad-libs beneath their lyric line. Enhanced-LRC
+/// timestamps stay attached to the words in the main line; the aside follows its parent line.
+private struct BracketedLyricContent {
+    let primary: String
+    let aside: String
+    let words: [LyricWord]?
+
+    static func split(text: String, words: [LyricWord]?) -> Self {
+        var inside: Character?
+        var primary = ""
+        var aside = ""
+
+        func append(_ fragment: String, to result: inout String, and asideResult: inout String, inside: inout Character?) {
+            for character in fragment {
+                if let closing = inside.flatMap(closeFor) {
+                    if character == closing { inside = nil }
+                    else { asideResult.append(character) }
+                    continue
+                }
+                if isOpening(character) { inside = character }
+                else { result.append(character) }
+            }
+        }
+
+        let mainWords: [LyricWord]? = words.map { timedWords in
+            timedWords.compactMap { word in
+                var wordPrimary = ""
+                append(word.text, to: &wordPrimary, and: &aside, inside: &inside)
+                guard !wordPrimary.isBlank else { return nil }
+                return LyricWord(timeMs: word.timeMs, text: wordPrimary)
+            }
+        }
+        if words == nil { append(text, to: &primary, and: &aside, inside: &inside) }
+        else { primary = mainWords?.map(\.text).joined() ?? "" }
+        return Self(primary: primary.trimmed, aside: aside.trimmed, words: mainWords)
+    }
+
+    private static func isOpening(_ character: Character) -> Bool { character == "(" || character == "[" || character == "{" }
+    private static func closeFor(_ character: Character) -> Character? {
+        switch character {
+        case "(": ")"
+        case "[": "]"
+        case "{": "}"
+        default: nil
+        }
     }
 }
 
