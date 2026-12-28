@@ -646,15 +646,17 @@ struct SyncedLyricsView: View {
         let fontWeight: UIFont.Weight = .bold
         let font = UIFontMetrics(forTextStyle: compact ? .headline : .title2)
             .scaledFont(for: UIFont.systemFont(ofSize: fontSize, weight: fontWeight))
-        let completedColor = UIColor(immersive ? Color.white.opacity(0.72) : palette.onSurface)
-        let activeColor = UIColor(immersive ? .white : palette.primary)
+        let completedColor = UIColor(immersive ? Color.white.opacity(0.92) : palette.onSurface)
+        // Use a neutral high-luminance active word instead of the artwork accent, which can
+        // become dark on a bright cover. Keep the full active line equally readable.
+        let activeColor = UIColor(immersive ? .white : palette.onSurface)
         // A word-timed line is still the active lyric before its first word
         // starts and between timed segments. Keep its pending text readable;
         // the completed/active overlays then add the stronger karaoke emphasis.
         let pendingColor: UIColor = {
             // Keep the full active word-synced line as bright as the line-synced renderer.
-            if immersive { return UIColor.white }
-            return UIColor(palette.onSurface)
+            if immersive { return UIColor.white.opacity(0.88) }
+            return UIColor(palette.onSurface.opacity(0.86))
         }()
         let inactiveColor: Color = {
             if immersive {
@@ -687,9 +689,9 @@ struct SyncedLyricsView: View {
                 SyncedLyricWordText(
                     text: text,
                     words: words,
-                    positionMs: position,
                     isPlaying: player.state.isPlaying && visible && scenePhase == .active && !playerInMotion,
                     nextLineTimeMs: lines.indices.contains(index + 1) ? lines[index + 1].timeMs : nil,
+                    offsetMs: offsetMs,
                     font: font,
                     tracking: immersive ? -0.4 : 0,
                     alignment: line.vocalist == 2 ? .right : .left,
@@ -730,17 +732,18 @@ struct SyncedLyricsView: View {
 private struct SyncedLyricWordText: View {
     let text: String
     let words: [LyricWord]
-    let positionMs: Int64
     let isPlaying: Bool
     let nextLineTimeMs: Int64?
+    let offsetMs: Int64
     let font: UIFont
     let tracking: CGFloat
     let alignment: NSTextAlignment
     let pendingColor: UIColor
     let completedColor: UIColor
     let activeColor: UIColor
+    @Environment(PlayerController.self) private var player
 
-    private var renderedText: Text {
+    private func renderedText(at positionMs: Int64) -> Text {
         var result = Text("")
         for index in words.indices {
             let word = words[index]
@@ -756,12 +759,12 @@ private struct SyncedLyricWordText: View {
             if positionMs >= end {
                 color = completedColor
             } else if positionMs >= start {
-                // A soft word-level karaoke handoff: the active word starts vivid, then
-                // settles into the completed tint as its timestamp window elapses.
+                // Reveal each sung word from the pending line tint into full white. Completed
+                // words keep nearly all of their luminance, so the line never goes muddy.
                 let duration = max(end - start, 1)
                 let progress = min(max(Double(positionMs - start) / Double(duration), 0), 1)
-                let eased = progress * progress * (3 - 2 * progress)
-                color = Self.blend(activeColor, completedColor, amount: eased)
+                let eased = 1 - pow(1 - progress, 2)
+                color = Self.blend(pendingColor, activeColor, amount: eased)
             } else {
                 color = pendingColor
             }
@@ -785,11 +788,17 @@ private struct SyncedLyricWordText: View {
     }
 
     var body: some View {
-        renderedText
-            .font(Font(font))
-            .tracking(tracking)
-            .multilineTextAlignment(alignment == .right ? .trailing : .leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityLabel(text)
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isPlaying)) { _ in
+            let livePosition = LyricsTimingPreferences.lyricsPosition(
+                playbackMs: player.displayPositionMs(), offsetMs: offsetMs
+            )
+            renderedText(at: livePosition)
+                .font(Font(font))
+                .tracking(tracking)
+                .multilineTextAlignment(alignment == .right ? .trailing : .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(text)
+                .shadow(color: .white.opacity(0.12), radius: 3)
+        }
     }
 }
