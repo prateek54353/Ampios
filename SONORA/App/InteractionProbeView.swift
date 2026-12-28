@@ -65,7 +65,7 @@ private struct WhatsNewInteractionProbe: View {
     @State private var presented = true
     var body: some View {
         Text("What's new dismissed").sheet(isPresented: $presented) {
-            WhatsNewSheet(tag: AppBuildVersion.release(in: Bundle.main.infoDictionary ?? [:]) ?? "v1.1.0") {
+            WhatsNewSheet(tag: AppBuildVersion.release(in: Bundle.main.infoDictionary ?? [:]) ?? "v1.2.0") {
                 presented = false
             }
         }
@@ -88,9 +88,9 @@ private struct UpdateLibraryInteractionProbe: View {
             router.activate(.library)
             let defaults = UserDefaults(suiteName: "amp-update-probe." + UUID().uuidString)!
             let release = AppRelease(id: 999, tag_name: "v999.0.0", name: "Library update fixture", body: "Automatic update from Library",
-                                     html_url: URL(string: "https://github.com/SRJW/amp/releases/tag/v999.0.0")!,
+                                     html_url: URL(string: "https://github.com/prateek54353/SONORA/releases/tag/v999.0.0")!,
                                      draft: false, prerelease: true,
-                                     assets: [.init(name: "amp.ipa", browser_download_url: URL(string: "https://github.com/SRJW/amp/releases/download/v999.0.0/amp.ipa")!)])
+                                     assets: [.init(name: "SONORA.ipa", browser_download_url: URL(string: "https://github.com/prateek54353/SONORA/releases/download/v999.0.0/SONORA.ipa")!)])
             checker = ReleaseChecker(client: UpdateProbeHTTP(payload: try! JSONEncoder().encode([release])),
                                      installed: "v1.0.0", defaults: defaults, animated: false, automaticChecksEnabled: true)
         }

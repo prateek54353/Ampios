@@ -62,7 +62,7 @@ jobs:
         mkdir -p build
         if ! xcodebuild build -project SONORA.xcodeproj -scheme Amp -configuration Release \
           -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
-          MARKETING_VERSION="1.1.${GITHUB_RUN_NUMBER}" AMP_RELEASE_TAG="v1.1.${GITHUB_RUN_NUMBER}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+          MARKETING_VERSION="1.2.${GITHUB_RUN_NUMBER}" AMP_RELEASE_TAG="v1.2.${GITHUB_RUN_NUMBER}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > build/compile.log 2>&1; then
           python3 - <<'PY'
         import os
@@ -114,8 +114,8 @@ jobs:
                 raise SystemExit(f'App Group request missing from {bundle.name}')
             print(f'{bundle.name}: verified embedded App Group request {actual[key]}')
         PYVERIFY
-        (cd dist && zip -qry amp.ipa Payload)
-        python3 Tools/report_app_size.py dist/Payload/Amp.app dist/amp.ipa
+        (cd dist && zip -qry SONORA.ipa Payload)
+        python3 Tools/report_app_size.py dist/Payload/Amp.app dist/SONORA.ipa
         printf 'Static artwork development IPA. Full simulator tests are a separate manual workflow.\n' >> "$GITHUB_STEP_SUMMARY"
     - uses: actions/checkout@v5
       with:
@@ -137,13 +137,13 @@ jobs:
     - name: Export one patched IPA for FlareStore
       run: |
         set -euo pipefail
-        mv dist/amp.ipa build/amp-unpatched.ipa
-        IPAPATCH="$RUNNER_TEMP/ipapatch" bash Tools/patch_ipa_for_flarestore.sh build/amp-unpatched.ipa dist/amp.ipa build/flarestore-verification.json
-        printf 'The single amp.ipa download includes the app and widget compatibility patch. Re-sign it in FlareStore before installing.\n' >> "$GITHUB_STEP_SUMMARY"
+        mv dist/SONORA.ipa build/sonora-unpatched.ipa
+        IPAPATCH="$RUNNER_TEMP/ipapatch" bash Tools/patch_ipa_for_flarestore.sh build/sonora-unpatched.ipa dist/SONORA.ipa build/flarestore-verification.json
+        printf 'The SONORA.ipa download includes the app and widget compatibility patch. Re-sign it in FlareStore before installing.\n' >> "$GITHUB_STEP_SUMMARY"
     - uses: actions/upload-artifact@v4
       with:
-        name: amp-ipa
-        path: dist/amp.ipa
+        name: SONORA-ipa
+        path: dist/SONORA.ipa
         compression-level: 0
         if-no-files-found: error
     - name: Save compiled products and module caches
@@ -160,7 +160,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: Amp-build-logs
+        name: SONORA-build-logs
         path: |
           build/compile.log
           build/resolve.log
@@ -218,7 +218,7 @@ jobs:
         PYRESOLVE
     - uses: actions/download-artifact@v4
       with:
-        name: amp-ipa
+        name: SONORA-ipa
         path: dist
         run-id: ${{ env.IPA_SOURCE_RUN }}
         github-token: ${{ github.token }}
@@ -231,15 +231,15 @@ jobs:
         NATIVE_CHECKS_RESULT: separate-workflow
         IPA_KEEP_DRAFT: ${{ inputs.validation_scope == 'navigation-alignment-only' }}
         IPA_PRERELEASE: ${{ github.ref == 'refs/heads/without-animated-art' && 'false' || 'true' }}
-      run: bash Tools/publish_ipa.sh dist/amp.ipa
+      run: bash Tools/publish_ipa.sh dist/SONORA.ipa
     - name: Update the installer repository for the published IPA
       if: ${{ inputs.validation_scope != 'navigation-alignment-only' && github.ref == 'refs/heads/without-animated-art' }}
       env:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
       run: |
-        gh api "repos/$GH_REPO/releases/tags/v1.1.$IPA_BUILD_NUMBER" > published-release.json
-        python3 Tools/install_source.py --ipa dist/amp.ipa --release published-release.json --publish
+        gh api "repos/$GH_REPO/releases/tags/v1.2.$IPA_BUILD_NUMBER" > published-release.json
+        python3 Tools/install_source.py --ipa dist/SONORA.ipa --release published-release.json --publish
 'on':
   push:
     branches:

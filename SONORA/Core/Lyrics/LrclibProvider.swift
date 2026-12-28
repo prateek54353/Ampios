@@ -192,7 +192,7 @@ actor LrclibProvider: OnlineLyricsProvider {
 /// cache policy. Only track metadata is sent, and no unavailable service becomes a cached miss.
 enum LyricsHTTP {
     static let headers = [
-        "User-Agent": "SONORA/1.1 (https://github.com/SRJW/amp)",
+        "User-Agent": "SONORA/1.2 (https://github.com/prateek54353/SONORA)",
         "Accept": "application/json", "Cache-Control": "no-cache",
     ]
 

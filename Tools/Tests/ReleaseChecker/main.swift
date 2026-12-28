@@ -16,7 +16,7 @@ private struct CIReleaseHTTP: HTTPClient {
     let token: String?
     func get(_ url: URL, headers: [String: String]) async throws -> (Data, HTTPURLResponse) {
         var requestHeaders = headers
-        if url.host == "api.github.com", url.path == "/repos/SRJW/amp/releases",
+        if url.host == "api.github.com", url.path == "/repos/prateek54353/SONORA/releases",
            let token, !token.isEmpty {
             requestHeaders["Authorization"] = "Bearer " + token
         }
@@ -33,41 +33,42 @@ private struct CIReleaseHTTP: HTTPClient {
         precondition(AppBuildVersion.version(in: resigned) == "0.1.0-amp.80")
         precondition(AppBuildVersion.build(in: resigned) == "80")
         precondition(AppBuildVersion.version(in: ["AmpReleaseTag": "$(AMP_RELEASE_TAG)", "AmpMarketingVersion": "0.1.0"]) == "0.1.0")
-        let download = URL(string: "https://github.com/SRJW/amp/releases/download/v0.1.0-amp.41/amp.ipa")!
-        let update = AppRelease(id: 41, tag_name: "v0.1.0-amp.41", name: "amp", body: nil,
-                                html_url: URL(string: "https://github.com/SRJW/amp/releases/tag/v0.1.0-amp.41")!,
+        let download = URL(string: "https://github.com/prateek54353/SONORA/releases/download/v0.1.0-amp.41/SONORA.ipa")!
+        let update = AppRelease(id: 41, tag_name: "v0.1.0-amp.41", name: "SONORA", body: nil,
+                                html_url: URL(string: "https://github.com/prateek54353/SONORA/releases/tag/v0.1.0-amp.41")!,
                                 draft: false, prerelease: true,
-                                assets: [.init(name: "amp.ipa", browser_download_url: download)])
+                                assets: [.init(name: "SONORA.ipa", browser_download_url: download)])
         precondition(update.download(animated: false) == download)
         precondition(update.download(animated: true) == nil)
-        let versionedDownload = URL(string: "https://github.com/SRJW/amp/releases/download/v1.1.210/amp-v1.1.210.ipa")!
-        let versionedUpdate = AppRelease(id: 210, tag_name: "v1.1.210", name: "amp v1.1.210", body: nil,
-                                         html_url: URL(string: "https://github.com/SRJW/amp/releases/tag/v1.1.210")!,
+        let versionedDownload = URL(string: "https://github.com/prateek54353/SONORA/releases/download/v1.2.210/SONORA-v1.2.210.ipa")!
+        let versionedUpdate = AppRelease(id: 210, tag_name: "v1.2.210", name: "SONORA v1.2.210", body: nil,
+                                         html_url: URL(string: "https://github.com/prateek54353/SONORA/releases/tag/v1.2.210")!,
                                          draft: false, prerelease: true,
-                                         assets: [.init(name: "amp-v1.1.210.ipa", browser_download_url: versionedDownload)])
+                                         assets: [.init(name: "SONORA-v1.2.210.ipa", browser_download_url: versionedDownload)])
         precondition(versionedUpdate.download(animated: false) == versionedDownload)
         precondition(versionedUpdate.download(animated: true) == nil)
         precondition(ReleaseChecker.result([update, versionedUpdate], installed: "v0.1.0-amp.209", animated: false) == .available(versionedUpdate))
         precondition(ReleaseChecker.result([update], installed: "v0.1.0-amp.35", animated: false) == .available(update))
         precondition(ReleaseChecker.result([update], installed: update.tag_name, animated: false) == .current)
         precondition(!AppRelease.official(URL(string: "https://github.com/another/amp/releases/tag/v9")!))
-        precondition(!AppRelease.official(URL(string: "https://github.com/SRJW/amp-malicious/releases/tag/v9")!))
-        let suite = "amp-release-tests." + UUID().uuidString
+        precondition(!AppRelease.official(URL(string: "https://github.com/SRJW/amp/releases/tag/v9")!))
+        precondition(!AppRelease.official(URL(string: "https://github.com/prateek54353/SONORA-malicious/releases/tag/v9")!))
+        let suite = "sonora-release-tests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         // An old repository cache must not suppress a fresh update check.
-        defaults.set(Date(), forKey: "amp.releases.checkedAt")
-        defaults.set("old-etag", forKey: "amp.releases.etag")
+        defaults.set(Date(), forKey: "sonora.releases.checkedAt")
+        defaults.set("old-etag", forKey: "sonora.releases.etag")
         let client = ReleaseHTTP(try JSONEncoder().encode([update]))
         let checker = ReleaseChecker(client: client, installed: "v0.1.0-amp.35", defaults: defaults, animated: false)
         await checker.check()
         precondition(checker.state == .available(update))
         let requests = await client.requests
-        precondition(requests == [URL(string: "https://api.github.com/repos/SRJW/amp/releases?per_page=30")!])
+        precondition(requests == [URL(string: "https://api.github.com/repos/prateek54353/SONORA/releases?per_page=30")!])
         let reopened = ReleaseChecker(client: client, installed: "v0.1.0-amp.35", defaults: defaults, animated: false)
         precondition(reopened.state == .available(update))
         // A release published while Library remains open is detected without opening Updates.
-        let pollingSuite = "amp-release-poll." + UUID().uuidString
+        let pollingSuite = "sonora-release-poll." + UUID().uuidString
         let pollingDefaults = UserDefaults(suiteName: pollingSuite)!
         defer { pollingDefaults.removePersistentDomain(forName: pollingSuite) }
         var now = Date()

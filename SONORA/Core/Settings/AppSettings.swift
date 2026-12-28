@@ -40,6 +40,7 @@ final class AppSettings {
         /// Default target language for translated lyrics.
         var lyricsTranslationLanguage: AppLanguage = .system
         var musicHapticsEnabled = true
+        var hideStatusBar = false
 
         init() {}
 
@@ -69,6 +70,7 @@ final class AppSettings {
             lyricsTranslationEnabled = try c.decodeIfPresent(Bool.self, forKey: .lyricsTranslationEnabled) ?? false
             lyricsTranslationLanguage = (try? c.decodeIfPresent(AppLanguage.self, forKey: .lyricsTranslationLanguage)) ?? .system
             musicHapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicHapticsEnabled) ?? true
+            hideStatusBar = try c.decodeIfPresent(Bool.self, forKey: .hideStatusBar) ?? false
         }
     }
 
@@ -246,6 +248,11 @@ final class AppSettings {
     var musicHapticsEnabled: Bool {
         get { stored.musicHapticsEnabled }
         set { update { $0.musicHapticsEnabled = newValue } }
+    }
+
+    var hideStatusBar: Bool {
+        get { stored.hideStatusBar }
+        set { update { $0.hideStatusBar = newValue } }
     }
 
     private func update(_ change: (inout Stored) -> Void) {

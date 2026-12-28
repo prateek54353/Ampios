@@ -13,7 +13,14 @@ struct EqualizerView: View {
         let band = settings.bands[selected]
         Form {
             Section {
-                Toggle(L("Equalizer"), isOn: Binding(get: { settings.isEqEnabled }, set: sound.setEqEnabled))
+                Toggle(isOn: Binding(get: { settings.isEqEnabled }, set: sound.setEqEnabled)) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L("Equalizer"))
+                        Text(settings.isEqEnabled ? L("Active in the audio signal path") : L("Bypassed; original signal is unchanged"))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityIdentifier("equalizerEnabled")
             }.toolSectionAppearance()
             Section(L("Equalizer mode")) {
                 Picker(L("Mode"), selection: Binding(get: { settings.mode }, set: sound.setMode)) {

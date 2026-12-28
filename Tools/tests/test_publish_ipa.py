@@ -33,7 +33,7 @@ elif route.endswith('/releases') and method == 'POST':
     print('123')
 elif route.endswith('/assets'):
     if os.environ.get('EXISTING') == 'true':
-        print(json.dumps([dict(id=456, name='amp-v1.1.999.ipa', state='uploaded')]))
+        print(json.dumps([dict(id=456, name='SONORA-v1.2.999.ipa', state='uploaded')]))
     else: print('[]')
 elif '/releases/assets/' in route:
     print(os.environ['ASSET'])
@@ -57,13 +57,14 @@ class PublishIPATests(unittest.TestCase):
                 tool = root / name
                 tool.write_text(source)
                 tool.chmod(0o755)
-            ipa = root / "amp.ipa"
+            ipa = root / "SONORA.ipa"
             ipa.write_bytes(b"verified-device-build")
             asset = dict(state="uploaded", size=ipa.stat().st_size,
                          digest="sha256:" + hashlib.sha256(ipa.read_bytes()).hexdigest())
             env = {**os.environ, "PATH": str(root) + os.pathsep + os.environ["PATH"],
-                   "GH_REPO": "SRJW/amp", "GH_TOKEN": "test-token", "IPA_BUILD_NUMBER": "999",
-                   "IPA_SOURCE_SHA": "a" * 40, "GITHUB_STEP_SUMMARY": str(root / "summary"),
+                   "GH_REPO": "prateek54353/SONORA", "GH_TOKEN": "test-token", "IPA_BUILD_NUMBER": "999",
+                   "IPA_SOURCE_SHA": subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip(),
+                   "GITHUB_STEP_SUMMARY": str(root / "summary"),
                    "CALLS": str(root / "calls"), "CREATED": str(root / "created"),
                    "ASSET": json.dumps(asset), "IPA_KEEP_DRAFT": "false", "IPA_PRERELEASE": "false",
                    **overrides}
@@ -84,7 +85,7 @@ class PublishIPATests(unittest.TestCase):
         self.assertIn("draft=false", calls[-1])
         self.assertIn("prerelease=false", calls[-1])
         self.assertIn("make_latest=true", calls[-1])
-        self.assertIn("releases/download/v1.1.999/", summary)
+        self.assertIn("releases/download/v1.2.999/", summary)
 
     def test_candidate_does_not_become_public_or_offer_a_broken_download(self):
         result, calls, _, summary = self.run_publication(IPA_KEEP_DRAFT="true")
@@ -104,7 +105,7 @@ class PublishIPATests(unittest.TestCase):
         result, calls, created, _ = self.run_publication(EXISTING="true")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIsNone(created)
-        self.assertTrue(any("repos/SRJW/amp/releases/tags/v1.1.999" in call for call in calls))
+        self.assertTrue(any("repos/prateek54353/SONORA/releases/tags/v1.2.999" in call for call in calls))
         self.assertFalse(any("per_page" in argument for call in calls for argument in call))
         self.assertIn("prerelease=false", calls[-1])
 

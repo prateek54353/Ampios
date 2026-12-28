@@ -68,15 +68,15 @@ struct AppRelease: Codable, Equatable, Sendable, Identifiable {
                 matchesVariant = lower.hasSuffix("-animated.ipa")
             } else {
                 matchesVariant = lower.hasSuffix("-static.ipa")
-                    || lower == "amp.ipa"
-                    || (lower.hasPrefix("amp-") && lower.hasSuffix(".ipa") && !lower.hasSuffix("-animated.ipa"))
+                    || lower == "sonora.ipa"
+                    || (lower.hasPrefix("sonora-") && lower.hasSuffix(".ipa") && !lower.hasSuffix("-animated.ipa"))
             }
             return matchesVariant && Self.official($0.browser_download_url)
         }?.browser_download_url
     }
     static func official(_ url: URL) -> Bool {
         url.scheme == "https" && url.host == "github.com"
-            && url.path.hasPrefix("/SRJW/amp/releases/")
+            && url.path.hasPrefix("/prateek54353/SONORA/releases/")
     }
 }
 
@@ -160,7 +160,7 @@ final class ReleaseChecker {
         }
         prompt = nil
     }
-    private static let prefix = "amp.releases.SRJW.amp."
+    private static let prefix = "sonora.releases.prateek54353.SONORA."
 
     init(client: any HTTPClient = URLSessionHTTPClient(cachePolicy: .reloadIgnoringLocalCacheData),
          installed: String = AppBuildVersion.release(in: Bundle.main.infoDictionary ?? [:]) ?? "v1.0-beta",
@@ -199,10 +199,10 @@ final class ReleaseChecker {
         if !manual && !revalidateCache, let checkedAt, now.timeIntervalSince(checkedAt) < Self.interval { return }
         let previousState = state
         state = .checking
-        var headers = ["Accept": "application/vnd.github+json", "User-Agent": "amp-iOS", "X-GitHub-Api-Version": "2022-11-28"]
+        var headers = ["Accept": "application/vnd.github+json", "User-Agent": "SONORA-iOS", "X-GitHub-Api-Version": "2022-11-28"]
         if let etag = defaults.string(forKey: Self.prefix + "etag") { headers["If-None-Match"] = etag }
         do {
-            let (data, response) = try await client.get(URL(string: "https://api.github.com/repos/SRJW/amp/releases?per_page=30")!, headers: headers)
+            let (data, response) = try await client.get(URL(string: "https://api.github.com/repos/prateek54353/SONORA/releases?per_page=30")!, headers: headers)
             if response.statusCode == 403 || response.statusCode == 429 {
                 let retry = response.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init) ?? 3600
                 cooldown = response.value(forHTTPHeaderField: "X-RateLimit-Reset").flatMap(TimeInterval.init).map(Date.init(timeIntervalSince1970:)) ?? now.addingTimeInterval(retry)

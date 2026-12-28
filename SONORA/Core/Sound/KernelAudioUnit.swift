@@ -27,7 +27,7 @@ final class KernelAudioUnit: AUAudioUnit {
     )
 
     private static let registration: Void = {
-        AUAudioUnit.registerSubclass(KernelAudioUnit.self, as: componentDescription, name: "amp: Kernel", version: 1)
+        AUAudioUnit.registerSubclass(KernelAudioUnit.self, as: componentDescription, name: "SONORA Audio Kernel", version: 1)
     }()
 
     /// An AVAudioUnit node running [kernel], ready to attach to an engine.

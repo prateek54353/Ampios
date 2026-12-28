@@ -1,4 +1,4 @@
-"""Build an AltStore-compatible installer source from a verified public amp IPA."""
+"""Build a SONORA installer source from a verified public SONORA IPA."""
 import argparse
 import base64
 from datetime import datetime
@@ -13,10 +13,10 @@ import zipfile
 
 from verify_flarestore_patch import macho
 
-REPO = "SRJW/amp"
-BRANCH = "without-animated-art"
+REPO = "prateek54353/SONORA"
+BRANCH = "main"
 SOURCE_URL = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/source.json"
-ICON_URL = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/Amp/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+ICON_URL = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/SONORA/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
 
 
 def inspect_ipa(path):
@@ -64,13 +64,13 @@ def generate(metadata, release, previous=None):
     version = metadata["version"]
     version_key(version)
     tag = "v" + version
-    if metadata["bundleIdentifier"] != "com.amp" or release["tag_name"] != tag:
-        raise ValueError("The release must match amp's actual IPA version and identity")
+    if metadata["bundleIdentifier"] != "com.prateek.sonora" or release["tag_name"] != tag:
+        raise ValueError("The release must match SONORA's actual IPA version and identity")
     if release["draft"] or release["prerelease"]:
         raise ValueError("Draft and preview releases must not be advertised as updates")
     datetime.fromisoformat(release["published_at"].replace("Z", "+00:00"))
     assets = [asset for asset in release["assets"] if asset["name"].endswith(".ipa")]
-    expected_url = f"https://github.com/{REPO}/releases/download/{tag}/amp-{tag}.ipa"
+    expected_url = f"https://github.com/{REPO}/releases/download/{tag}/SONORA-{tag}.ipa"
     if len(assets) != 1 or assets[0]["browser_download_url"] != expected_url:
         raise ValueError("Expected the single official versioned IPA download")
     asset = assets[0]
@@ -84,7 +84,7 @@ def generate(metadata, release, previous=None):
     versions, news = [], []
     if previous:
         apps = previous["apps"]
-        if len(apps) != 1 or apps[0]["bundleIdentifier"] != "com.amp":
+        if len(apps) != 1 or apps[0]["bundleIdentifier"] != "com.prateek.sonora":
             raise ValueError("Unexpected existing source identity")
         versions = apps[0]["versions"]
         if any(version_key(item["version"]) > version_key(version) for item in versions):
@@ -93,7 +93,7 @@ def generate(metadata, release, previous=None):
             raise ValueError("A published version cannot silently change its binary")
         news = previous.get("news", [])
     versions = [entry] + [item for item in versions if item["version"] != version][:4]
-    app = dict(name="amp", bundleIdentifier="com.amp", developerName="amp contributors",
+    app = dict(name="SONORA", bundleIdentifier="com.prateek.sonora", developerName="SONORA contributors",
                subtitle="Tu música. Tu espacio.",
                localizedDescription="Tu biblioteca musical local, con reproducción sin conexión, carátulas inmersivas, widgets y controles personalizables.",
                iconURL=ICON_URL, tintColor="9C684E", category="music", versions=versions,
@@ -101,11 +101,11 @@ def generate(metadata, release, previous=None):
     # Legacy fields support installers that do not yet consume the versions array.
     app.update(version=version, versionDate=entry["date"], versionDescription=entry["localizedDescription"],
                downloadURL=entry["downloadURL"], size=entry["size"], minOSVersion=entry["minOSVersion"])
-    item = dict(title="amp " + version, identifier="amp-" + tag, caption="Novedades y correcciones de amp.",
+    item = dict(title="SONORA " + version, identifier="sonora-" + tag, caption="Novedades y correcciones de SONORA.",
                 date=entry["date"], tintColor="9C684E", url=f"https://github.com/{REPO}/releases/tag/{tag}",
-                appID="com.amp", notify=True)
-    return dict(name="amp", identifier="com.amp.source", subtitle="Actualizaciones de amp",
-                description="Repositorio de instalación y actualizaciones de amp.", iconURL=ICON_URL,
+                appID="com.prateek.sonora", notify=True)
+    return dict(name="SONORA", identifier="com.prateek.sonora.source", subtitle="Actualizaciones de SONORA",
+                description="Repositorio de instalación y actualizaciones de SONORA.", iconURL=ICON_URL,
                 website=f"https://github.com/{REPO}", tintColor="9C684E", sourceURL=SOURCE_URL,
                 apps=[app], news=[item] + [old for old in news if old["identifier"] != item["identifier"]][:4])
 
@@ -133,7 +133,7 @@ def main():
     content = json.dumps(source, ensure_ascii=False, indent=2) + "\n"
     Path(args.output).write_text(content)
     if args.publish:
-        payload = dict(message="Update amp installer source to " + source["apps"][0]["version"] + " [skip ci]",
+        payload = dict(message="Update SONORA installer source to " + source["apps"][0]["version"] + " [skip ci]",
                        branch=BRANCH, content=base64.b64encode(content.encode()).decode())
         if sha:
             payload["sha"] = sha

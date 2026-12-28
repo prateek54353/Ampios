@@ -11,7 +11,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: amp-installer-source
+  group: sonora-installer-source
   cancel-in-progress: false
 jobs:
   update:
@@ -23,7 +23,7 @@ jobs:
       with:
         # Release tags can predate the distribution tooling; inspect the IPA,
         # but always use the reviewed publisher from the main branch.
-        ref: without-animated-art
+        ref: main
     - name: Test source metadata and publication guards
       run: python3 -m unittest discover -s Tools/tests -p 'test_*.py'
     - name: Read the published release and download its single IPA
@@ -40,7 +40,7 @@ jobs:
           gh api "repos/$GH_REPO/releases/tags/$REQUESTED_TAG" > published-release.json
         fi
         tag=$(python3 -c 'import json; print(json.load(open("published-release.json"))["tag_name"])')
-        gh release download "$tag" --repo "$GH_REPO" --pattern 'amp-*.ipa' --dir dist
+        gh release download "$tag" --repo "$GH_REPO" --pattern 'SONORA-*.ipa' --dir dist
         test "$(find dist -name '*.ipa' | wc -l)" -eq 1
     - name: Verify and publish the installer source
       env:

@@ -500,26 +500,15 @@ private struct AppNavigationBarContent: View, Animatable {
                     PlayerSearchGlyph().scaleEffect(PlayerLayoutMetrics.navigationIconScale)
                 }
                 .opacity(tabOpacity(for: 2, inactiveOpacity: inactiveCompactOpacity, masterOpacity: glyphMasterOpacity))
-                Menu {
-                    Section(L(AppNavigationMetrics.menuLabel)) {
-                        ForEach(Tool.available) { tool in
-                            Button { onOpenTool(tool) } label: {
-                                Label(L(tool.label), systemImage: tool.icon)
-                            }
-                            .accessibilityIdentifier("appMenu.\(tool.rawValue)")
-                        }
-                    }
-                } label: {
-                    navigationLabel(L("Menu")) { PlayerQueueGlyph().scaleEffect(PlayerLayoutMetrics.navigationIconScale) }
+                Button { onOpenTool(.settings) } label: {
+                    navigationLabel(L("Settings")) { Image(systemName: "gearshape.fill").scaleEffect(PlayerLayoutMetrics.navigationIconScale) }
                         .foregroundStyle(blendedColor(
                             from: libraryColor(at: 3),
                             to: playerColor(at: 3),
                             amount: glyphBlend
                         ))
                 }
-                .menuStyle(.button)
-                .menuOrder(.fixed)
-                .accessibilityLabel(L(AppNavigationMetrics.menuLabel))
+                .accessibilityLabel(L("Settings"))
                 .accessibilityIdentifier("appMenu")
                 .position(x: tabX(for: 3, compact: c, ease: compactEase), y: AppNavigationMetrics.buttonsHeight / 2)
                 .opacity(tabOpacity(for: 3, inactiveOpacity: inactiveCompactOpacity, masterOpacity: glyphMasterOpacity))

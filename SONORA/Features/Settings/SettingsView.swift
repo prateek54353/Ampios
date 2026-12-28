@@ -35,8 +35,6 @@ struct SettingsView: View {
     @State private var query = ""
     @FocusState private var searchFocused: Bool
     @Environment(LibraryStore.self) private var library: LibraryStore?
-    @Environment(PlayerController.self) private var player: PlayerController
-    @AppStorage("player.animatedArtworkEnabled") private var animatedArtworkEnabled = false
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -121,20 +119,6 @@ struct SettingsView: View {
             SettingsGroup("SONORA") {
                 SettingsLink(L("Now Playing"), subtitle: L("Artwork, action buttons, waveform and visualizer"), icon: "waveform", page: .player)
                 Divider().padding(.leading, 72)
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Toggle(L("Animated artwork"), isOn: $animatedArtworkEnabled)
-                        .font(.body.weight(.medium))
-                        .accessibilityIdentifier("animatedArtworkToggle")
-                        .onChange(of: animatedArtworkEnabled) { _, enabled in
-                            player.setAnimatedArtworkEnabled(enabled)
-                        }
-                    Text(L("Show matching Apple Music animated covers in the player and on supported Lock Screens. Artwork lookup sends the song title, artist and album to the artwork service."))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(Spacing.lg)
-                Divider().padding(.leading, 72)
                 SettingsLink(L("Appearance & accessibility"), subtitle: (settings.customTheme?.name ?? L(settings.theme.label)) + (settings.accent == .blue ? " · " + L(settings.accent.label) : "") + " · " + L(settings.typeface.label) + (settings.boldText ? " · " + L("Bold text") : ""), icon: "paintpalette.fill", page: .appearance)
                 Divider().padding(.leading, 72)
                 SettingsLink(L("Widgets & system controls"), subtitle: L("Widget styles, playback controls and diagnostics"), icon: "rectangle.on.rectangle", page: .widgets)
@@ -142,6 +126,14 @@ struct SettingsView: View {
                 Divider().padding(.leading, 72)
                 SettingsLink(L("Language"), subtitle: settings.language == .system ? "\(L("System default")) (\(settings.language.resolved.nativeName))" : settings.language.nativeName, icon: "globe", page: .language)
                     .accessibilityIdentifier("settingsLanguage")
+                Divider().padding(.leading, 72)
+            }
+            SettingsGroup(L("Tools")) {
+                SettingsLink(L("Sound Capsule"), subtitle: L("Your listening history and monthly highlights"), icon: "waveform.path.ecg", tool: .soundCapsule)
+                Divider().padding(.leading, 72)
+                SettingsLink(L("Artwork Fetcher"), subtitle: L("Find album covers or change artist photos"), icon: "photo.on.rectangle.angled", tool: .artworkFetcher)
+                Divider().padding(.leading, 72)
+                SettingsLink(L("Wi-Fi Transfer"), subtitle: L("Send music from your computer to SONORA"), icon: "wifi", tool: .wifiTransfer)
             }
             SettingsGroup(L("Support")) {
                 SettingsLink(L("Updates"), subtitle: AppBuildVersion.version(in: Bundle.main.infoDictionary ?? [:]), icon: "arrow.down.circle", page: .updates)
@@ -414,6 +406,9 @@ private struct AppearanceSettingsView: View {
             SettingsGroup(L("Display")) {
                 Toggle(L("Glass surfaces"), isOn: Binding(get: { settings.glassEnabled }, set: { settings.glassEnabled = $0 }))
                     .accessibilityIdentifier("settingsGlassEnabled").padding(Spacing.lg)
+                Divider().padding(.leading, Spacing.lg)
+                Toggle(L("Hide status bar"), isOn: Binding(get: { settings.hideStatusBar }, set: { settings.hideStatusBar = $0 }))
+                    .accessibilityIdentifier("settingsHideStatusBar").padding(Spacing.lg)
             }
             Text(L("For system appearance and transparency options, open iPhone Settings → Accessibility → Display & Text Size. Liquid Glass options also depend on your iOS version."))
                 .font(.footnote).foregroundStyle(.secondary)
@@ -459,6 +454,7 @@ private struct NowPlayingSettingsView: View {
             PlayerBackgroundSettingsLink()
             SettingsGroup(L("Animated artwork")) {
                 Toggle(L("Animated Apple Music artwork"), isOn: $animatedArtworkEnabled)
+                    .accessibilityIdentifier("animatedArtworkToggle")
                     .padding(Spacing.lg)
                     .onChange(of: animatedArtworkEnabled) { _, _ in player.refreshSystemPlayback() }
                 Text(L("When enabled, SONORA looks up animated covers using the song's artist and album. The lookup service receives this metadata; results are cached on this device."))
@@ -1395,7 +1391,7 @@ private struct MetadataSettingsView: View {
         SettingsPage {
             SettingsGroup(L("Tags & cover art")) {
                 SettingsLink(L("Auto Fix Tags"), subtitle: L("Correct tags and fill in missing details"), icon: "wand.and.stars", tool: .autoFixTags)
-                SettingsLink(L("Artwork Fetcher"), subtitle: L("Find album covers or change artist photos"), icon: "photo.on.rectangle.angled", tool: .artworkFetcher)
+                // Artwork Fetcher is listed in the top-level Tools group.
                 // The tool exists only in the animated-art branch; never offer a dead destination.
                 if let motion = Tool(rawValue: "animatedArtwork"), Tool.available.contains(motion) {
                     SettingsLink(L(motion.label), subtitle: L("Manage your downloaded album covers"), icon: motion.icon, tool: motion)
@@ -1453,18 +1449,18 @@ private struct AboutSettingsView: View {
                     SettingsActionLabel(title: L("Introduction & tool guide"), icon: "book.closed")
                 }
                 Divider().padding(.leading, Spacing.lg)
-                Link(destination: URL(string: "https://github.com/SRJW/amp")!) {
+                Link(destination: URL(string: "https://github.com/prateek54353/SONORA")!) {
                     SettingsActionLabel(title: L("Source code on GitHub"), icon: "chevron.left.forwardslash.chevron.right", accessory: "arrow.up.right")
                 }
                 Divider().padding(.leading, Spacing.lg)
-                Link(destination: URL(string: "https://github.com/SRJW/amp/releases")!) {
+                Link(destination: URL(string: "https://github.com/prateek54353/SONORA/releases")!) {
                     SettingsActionLabel(title: L("Download SONORA releases"), icon: "shippingbox", accessory: "arrow.up.right")
                 }
                 Divider().padding(.leading, Spacing.lg)
-                Link(destination: URL(string: "https://github.com/SRJW/amp/issues")!) {
+                Link(destination: URL(string: "https://github.com/prateek54353/SONORA/issues")!) {
                     SettingsActionLabel(title: L("Report a SONORA issue"), icon: "bubble.left", accessory: "arrow.up.right")
                 }
-                Text("SONORA is maintained in SRJW/amp. Based on Erhu for iOS by Mohammed Azeemulla Khan, with original Android contributions by Lochan Thakke and Kshitij Kekunnaya. Original licenses and image credits remain applicable.")
+                Text("SONORA is maintained at github.com/prateek54353/SONORA. It builds on Erhu for iOS by Mohammed Azeemulla Khan, with original Android contributions by Lochan Thakke and Kshitij Kekunnaya. Original licenses and image credits remain applicable.")
                     .font(.footnote).foregroundStyle(.secondary).padding(Spacing.lg)
             }
         }

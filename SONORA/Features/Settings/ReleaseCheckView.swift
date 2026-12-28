@@ -60,7 +60,7 @@ struct ReleaseCheckView: View {
                 SettingsActionLabel(title: L("Check for updates"), icon: "arrow.clockwise")
             }.disabled(checker.state == .checking)
             Divider().padding(.leading, Spacing.lg)
-            Link(destination: URL(string: "https://github.com/SRJW/amp/releases")!) {
+            Link(destination: URL(string: "https://github.com/prateek54353/SONORA/releases")!) {
                 SettingsActionLabel(title: L("All releases"), icon: "shippingbox", accessory: "arrow.up.right")
             }
             if let checkedAt = checker.checkedAt {

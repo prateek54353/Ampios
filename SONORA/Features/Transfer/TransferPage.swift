@@ -458,7 +458,7 @@ footer.foot {
 
   <section id="pairCard" class="card hidden">
     <div class="pair-wrap">
-      <p class="pair-title">Enter the 6-digit code shown in amp</p>
+      <p class="pair-title">Enter the 6-digit code shown in SONORA</p>
       <p class="pair-hint">Open Settings → Wi-Fi Transfer on your iPhone to see your session code.</p>
       <div class="pair-controls">
         <input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off" aria-label="6-digit pairing code">
@@ -478,7 +478,7 @@ footer.foot {
         </svg>
       </div>
       <div class="drop-title">Drop music files or folders here</div>
-      <div class="muted">Saved directly to Files › On My iPhone › amp</div>
+      <div class="muted">Saved directly to Files › On My iPhone › SONORA</div>
       <div class="formats" aria-label="Supported formats">
         <span>FLAC</span><span>ALAC / M4A</span><span>WAV</span><span>AIFF</span><span>MP3</span><span>AAC</span><span>OGG / OPUS</span>
       </div>
@@ -507,7 +507,7 @@ footer.foot {
   </section>
 
   <p id="fatal" class="msg-err"></p>
-  <footer class="foot">Keep amp open on your iPhone until the transfer completes.</footer>
+  <footer class="foot">Keep SONORA open on your iPhone until the transfer completes.</footer>
 </main>
 <script>
 (function () {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ipa=${1:-dist/amp.ipa}
+ipa=${1:-dist/SONORA.ipa}
 : "${GH_REPO:?Missing repository}"
 : "${GH_TOKEN:?Missing workflow token}"
 : "${IPA_BUILD_NUMBER:?Missing source build number}"
@@ -14,8 +14,8 @@ test -s "$ipa"
 IPA_PRERELEASE=${IPA_PRERELEASE:-false}
 [[ "$IPA_PRERELEASE" == 'true' || "$IPA_PRERELEASE" == 'false' ]]
 export IPA_PRERELEASE
-tag="v1.1.${IPA_BUILD_NUMBER}"
-asset_name="amp-${tag}.ipa"
+tag="v1.2.${IPA_BUILD_NUMBER}"
+asset_name="SONORA-${tag}.ipa"
 temporary=$(mktemp -d)
 trap 'rm -rf "$temporary"' EXIT
 
@@ -64,7 +64,7 @@ import json, os, re, subprocess, sys
 number = os.environ['IPA_BUILD_NUMBER']
 source = os.environ['IPA_SOURCE_SHA']
 prev_tag = os.environ.get('PREV_RELEASE_TAG', '').strip()
-body = 'amp v1.1.' + number + '\n'
+body = 'SONORA v1.2.' + number + '\n'
 
 new_items = []
 fix_items = []
@@ -76,7 +76,7 @@ if prev_tag:
         )
         for line in log_out.splitlines():
             msg = line.strip()
-            if not msg or '[skip ci]' in msg or msg.startswith('Update amp installer source') or msg.startswith('Add files via upload'):
+            if not msg or '[skip ci]' in msg or msg.startswith('Update SONORA installer source') or msg.startswith('Add files via upload'):
                 continue
             lower = msg.lower()
             if lower.startswith(('fix', 'remove', 'clean', 'revert', 'bypass')):
@@ -112,8 +112,8 @@ else:
 with open(sys.argv[1], 'w') as output:
     # The tag was already created and checked above. Supplying an old commit
     # again can require workflow-write privileges when it changed CI files.
-    json.dump(dict(tag_name='v1.1.' + number,
-                   name='amp v1.1.' + number, body=body,
+    json.dump(dict(tag_name='v1.2.' + number,
+                   name='SONORA v1.2.' + number, body=body,
                    draft=True, prerelease=os.environ['IPA_PRERELEASE'] == 'true'), output)
 PY
   release_id=$(retry_gh gh api --method POST "repos/$GH_REPO/releases" --input "$temporary/release.json" --jq '.id')

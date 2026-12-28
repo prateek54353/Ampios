@@ -52,6 +52,11 @@ struct LastFMSettingsView: View {
 
                 GroupBox("Your API credentials") {
                     VStack(alignment: .leading, spacing: 12) {
+                        if lastFM.hasCredentials {
+                            Label("API credentials saved securely on this device", systemImage: "checkmark.shield.fill")
+                                .font(.subheadline.weight(.medium)).foregroundStyle(.green)
+                                .accessibilityIdentifier("lastFMCredentialsSaved")
+                        }
                         TextField("API key", text: $apiKey)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .textContentType(.oneTimeCode)

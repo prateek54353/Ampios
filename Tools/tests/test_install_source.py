@@ -13,22 +13,22 @@ spec.loader.exec_module(source)
 
 class InstallerSourceTests(unittest.TestCase):
     def setUp(self):
-        self.metadata = dict(version="1.1.291", buildVersion="291", bundleIdentifier="com.amp",
+        self.metadata = dict(version="1.2.291", buildVersion="291", bundleIdentifier="com.prateek.sonora",
                              minOSVersion="17.0", size=13288448, sha256="a" * 64,
                              appPermissions=dict(entitlements=["com.apple.security.application-groups"],
                                                  privacy={"NSLocalNetworkUsageDescription": "Local transfer"}),
                              description="Novedades\n• Color sólido\n\nCorrecciones\n• Búsqueda")
-        self.release = dict(tag_name="v1.1.291", draft=False, prerelease=False,
+        self.release = dict(tag_name="v1.2.291", draft=False, prerelease=False,
                             published_at="2026-12-02T12:00:00Z", assets=[dict(
-                                name="amp-v1.1.291.ipa", state="uploaded", size=13288448,
+                                name="SONORA-v1.2.291.ipa", state="uploaded", size=13288448,
                                 digest="sha256:" + "a" * 64,
-                                browser_download_url="https://github.com/SRJW/amp/releases/download/v1.1.291/amp-v1.1.291.ipa")])
+                                browser_download_url="https://github.com/prateek54353/SONORA/releases/download/v1.2.291/SONORA-v1.2.291.ipa")])
 
     def test_modern_and_legacy_installers_receive_matching_actual_versions(self):
         feed = source.generate(self.metadata, self.release)
         app = feed["apps"][0]
         version = app["versions"][0]
-        self.assertEqual(app["bundleIdentifier"], "com.amp")
+        self.assertEqual(app["bundleIdentifier"], "com.prateek.sonora")
         for key in ("version", "downloadURL", "size", "minOSVersion"):
             self.assertEqual(app[key], version[key])
         self.assertEqual(version["buildVersion"], "291")
@@ -50,7 +50,7 @@ class InstallerSourceTests(unittest.TestCase):
                 source.generate(self.metadata, release)
 
     def test_wrong_identity_or_version_is_rejected(self):
-        for change in ({"bundleIdentifier": "other.app"}, {"version": "1.1.290"}):
+        for change in ({"bundleIdentifier": "other.app"}, {"version": "1.2.290"}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 source.generate({**self.metadata, **change}, self.release)
 
@@ -61,7 +61,7 @@ class InstallerSourceTests(unittest.TestCase):
 
     def test_older_release_cannot_replace_a_newer_update(self):
         previous = source.generate(self.metadata, self.release)
-        previous["apps"][0]["versions"][0]["version"] = "1.1.292"
+        previous["apps"][0]["versions"][0]["version"] = "1.2.292"
         with self.assertRaisesRegex(ValueError, "downgrade"):
             source.generate(self.metadata, self.release, previous)
 

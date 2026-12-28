@@ -30,7 +30,7 @@ enum MusicHapticsISRCResolver {
 
         var request = URLRequest(url: url)
         request.timeoutInterval = 8
-        request.setValue("SONORA/1.1 (https://github.com/SRJW/amp)", forHTTPHeaderField: "User-Agent")
+        request.setValue("SONORA/1.2 (https://github.com/prateek54353/SONORA)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         do {

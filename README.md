@@ -4,7 +4,7 @@
 
 SONORA is a native iOS player for a personal music collection. It keeps playback on device and brings library browsing, audio controls, synchronized lyrics, artwork, and widgets together in a focused listening interface.
 
-The source in this repository continues the GPL-3.0 licensed Amp codebase and its Erhu iOS and Android upstream work. SONORA is a rebrand of that project; upstream attribution and third-party notices remain in force. The current upstream repository and release links are retained until a SONORA repository and release domain are established.
+SONORA is a GPL-3.0 licensed native music player that continues the Amp codebase and its Erhu iOS and Android upstream work. Upstream attribution and third-party notices remain in force.
 
 ## Features
 
@@ -59,4 +59,4 @@ They are placeholders, not claims of domain ownership. The old Amp and Erhu URL 
 
 ## Upstream project links
 
-Until the SONORA hosting location is confirmed, these links point to the existing upstream repository: [source](https://github.com/SRJW/amp), [releases](https://github.com/SRJW/amp/releases), and [issues](https://github.com/SRJW/amp/issues). No replacement repository URL has been invented.
+Official SONORA links: [source](https://github.com/prateek54353/SONORA), [releases](https://github.com/prateek54353/SONORA/releases), and [issues](https://github.com/prateek54353/SONORA/issues).

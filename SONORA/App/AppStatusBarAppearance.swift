@@ -43,6 +43,7 @@ struct AppStatusBarAppearance: ViewModifier {
         content
             .environment(\.colorScheme, theme)
             .preferredColorScheme(playerVisible ? (activePlayerScheme ?? theme) : settings.colorScheme)
+            .statusBarHidden(settings.hideStatusBar)
             .onChange(of: scenePhase, initial: true) { _, phase in
                 guard phase == .active else { return }
                 // The window can keep its status-ink override while Control Center

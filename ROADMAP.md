@@ -13,7 +13,7 @@ This roadmap tracks identity and release readiness for SONORA. It does not imply
 ## Release readiness
 
 - [ ] Confirm the organization domain and replace provisional identifiers if needed.
-- [ ] Establish the official SONORA repository and release URLs, then update website, support, and update-checker references.
+- [x] Establish the official SONORA repository and release URLs, and update support and update-checker references.
 - [ ] Run XcodeGen, the full iOS simulator suite, and device packaging on macOS.
 - [ ] Confirm signed App Group access and migration behavior on a device with an existing Amp installation.
 - [ ] Review icon appearance and dynamic type on supported iPhone sizes.
