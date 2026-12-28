@@ -15,7 +15,6 @@ struct LyricsPanel: View {
     var immersive = false
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
-    @Environment(PlayerController.self) private var player
     @State private var artworkPalette = ArtworkPaletteState()
     @State private var artworkRevision = 0
 
