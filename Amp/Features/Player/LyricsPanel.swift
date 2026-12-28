@@ -15,11 +15,7 @@ struct LyricsPanel: View {
     var immersive = false
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
-    @Environment(AnimatedArtworkStore.self) private var animatedArtworkStore
     @Environment(PlayerController.self) private var player
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var animatedArtwork: AnimatedArtwork?
     @State private var artworkPalette = ArtworkPaletteState()
     @State private var artworkRevision = 0
 
@@ -32,31 +28,13 @@ struct LyricsPanel: View {
             .environment(\.lyricsCompact, onExpand != nil)
             .environment(\.lyricsImmersive, immersive)
             .background {
-                if immersive, let url = animatedArtwork?.tallStreamURL {
-                    ZStack {
-                        AnimatedArtworkVideoView(
-                            url: url,
-                            isPlaying: player.state.isPlaying && scenePhase == .active && !reduceMotion
-                        )
-                        LinearGradient(
-                            colors: [.black.opacity(0.78), .black.opacity(0.48), .black.opacity(0.72)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    }
-                } else if onExpand != nil {
+                if onExpand != nil {
                     CardSurface(colors: colors, shape: shape)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: onExpand != nil ? Radius.large : 0, style: .continuous))
             .onReceive(NotificationCenter.default.publisher(for: ArtworkLoader.didChange)) { note in
                 if note.object as? String == song.url.path { artworkRevision += 1 }
-            }
-            .task(id: "\(song.id)|\(immersive)") {
-                guard immersive else { animatedArtwork = nil; return }
-                let result = await animatedArtworkStore.artwork(for: song)
-                guard !Task.isCancelled else { return }
-                animatedArtwork = result
             }
             .task(id: "\(song.url.path)|\(artworkRevision)") {
                 // Resolve cached colours synchronously; this task only fills a cold or edited cover.
