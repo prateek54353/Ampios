@@ -140,7 +140,7 @@ private struct TransitionTrackEntryView: View {
                         song: song,
                         isCurrent: isCurrent,
                         showTrackNumber: showTrackNumbers,
-                        displayTrackNumber: showTrackNumbers ? index + 1 : nil,
+                        displayTrackNumber: showTrackNumbers ? (song.trackNumber > 0 ? song.trackNumber : index + 1) : nil,
                         showsActions: !isSelecting,
                         showsDivider: false,
                         actions: actions,
