@@ -656,7 +656,7 @@ struct SyncedLyricsView: View {
         // the completed/active overlays then add the stronger karaoke emphasis.
         let pendingColor: UIColor = {
             // Keep the full active word-synced line as bright as the line-synced renderer.
-            if immersive { return UIColor.white.opacity(0.88) }
+            if immersive { return UIColor(Color.white.opacity(0.88)) }
             return UIColor(palette.onSurface.opacity(0.86))
         }()
         let inactiveColor: Color = {
