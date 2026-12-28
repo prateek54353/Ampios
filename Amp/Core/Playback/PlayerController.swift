@@ -1336,7 +1336,14 @@ final class PlayerController {
                 let metadata = try await asset.load(.metadata)
                 let raw = metadata.first(where: { $0.identifier == .id3MetadataInternationalStandardRecordingCode })?.stringValue
                 let candidate = raw?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-                code = candidate.flatMap { $0.range(of: "^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$", options: .regularExpression) == nil ? nil : $0 }
+                let taggedCode = candidate.flatMap {
+                    $0.range(of: "^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$", options: .regularExpression) == nil ? nil : $0
+                }
+                if let taggedCode {
+                    code = taggedCode
+                } else {
+                    code = await MusicHapticsISRCResolver.resolve(artist: song.artist, title: song.title)
+                }
             } catch { code = nil }
             guard !Task.isCancelled, let self, self.state.currentSong?.id == song.id else { return }
             self.musicHapticsISRC = code
