@@ -18,43 +18,16 @@ struct RootView: View {
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var themeScheme
     @Environment(\.playerReduceMotion) private var reduceMotion
-    @State private var releases: ReleaseChecker
     @State private var chrome = LibraryChromeState()
     @State private var playerMotion = PlayerDragState()
     @State private var dock = PlayerDock()
     @State private var artworkFrames = PlayerArtworkFrames()
     @State private var visualBudget = VisualWorkBudget.current
-    init(releases: ReleaseChecker = .shared) {
-        _releases = State(initialValue: releases)
-    }
-
-    private var canPresentUpdate: Bool {
-        scenePhase == .active && settings.introductionCompleted && router.section == .library
-            && !router.showsNowPlaying && !router.showsSearch && router.presentedTool == nil
-            && !router.showsImporter && !router.showsNewPlaylist && !library.isShowingError
-            && router.songsForPlaylist == nil && router.songForDetails == nil
-            && router.songForTagEdit == nil && router.songToShare == nil
-    }
-
     var body: some View {
         routedContent
         .onAppear {
             library.startWatchingMusicFolder()
             library.scan()
-        }
-        .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
-            // A short release request may finish across transient inactive states;
-            // cancelling the polling timer must not cancel discovery or lose its prompt.
-            Task { await releases.checkOnOpen() }
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(ReleaseChecker.foregroundInterval)) }
-                catch { return }
-                Task { await releases.checkInForeground() }
-            }
-        }
-        .task(id: canPresentUpdate) {
-            if canPresentUpdate { Task { await releases.checkInForeground() } }
         }
         .onChange(of: scenePhase) { oldPhase, phase in
             if phase == .active, oldPhase == .background {
@@ -251,14 +224,7 @@ struct RootView: View {
         .onChange(of: library.contentRevision) { _, _ in player.refreshLibrarySongs(library.songs) }
         .onChange(of: player.playbackError) { _, message in if let message { actions.show(message) } }
         .sheet(item: Binding(get: {
-            canPresentUpdate ? releases.prompt : nil
-        }, set: { if $0 == nil && canPresentUpdate { releases.dismissPrompt() } })) { release in
-            AppUpdatePrompt(release: release, checker: releases)
-                .preferredColorScheme(themeScheme)
-                .onAppear { releases.promptDidAppear(release) }
-        }
-        .sheet(item: Binding(get: {
-            settings.introductionCompleted && releases.prompt == nil && !router.showsNowPlaying ? whatsNewTag.map { WhatsNewItem(tag: $0) } : nil
+            settings.introductionCompleted && !router.showsNowPlaying ? whatsNewTag.map { WhatsNewItem(tag: $0) } : nil
         }, set: { if $0 == nil, let tag = whatsNewTag { WhatsNewNotes.markSeen(tag); whatsNewTag = nil } })) { item in
             WhatsNewSheet(tag: item.tag) { WhatsNewNotes.markSeen(item.tag); whatsNewTag = nil }
                 .preferredColorScheme(themeScheme)

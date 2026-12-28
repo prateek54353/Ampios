@@ -11,7 +11,6 @@ struct LibraryOverviewView: View {
     @Environment(PlayerController.self) private var player
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var themeScheme
-    @State private var releases = ReleaseChecker.shared
     @AppStorage(LibraryCustomizationPreferences.orderKey) private var storedOrder = LibraryCustomizationPreferences.defaultOrder
     @AppStorage(LibraryCustomizationPreferences.hiddenKey) private var hiddenSections = ""
     @State private var showsOrder = false
@@ -20,31 +19,6 @@ struct LibraryOverviewView: View {
         let visibleCategories = LibraryCategory.visible(order: storedOrder, hidden: hiddenSections)
         LibraryRootScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if case .available(let release) = releases.state {
-                    Button { router.open(.settingsPage(.updates)) } label: {
-                        HStack(spacing: Spacing.md) {
-                            Image(systemName: "arrow.down.circle.fill")
-                                .foregroundStyle(palette.primary)
-                            Text("SONORA \(release.tag_name) \(L("is available"))")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(palette.onSurface)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(palette.onSurfaceVariant)
-                        }
-                        .padding(.horizontal, Spacing.lg)
-                        .padding(.vertical, Spacing.md)
-                        .background(palette.surface, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                                .strokeBorder(palette.outline.opacity(0.35), lineWidth: 1)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, Spacing.gutter)
-                    .padding(.bottom, Spacing.sm)
-                }
                 if visibleCategories.isEmpty {
                     Text(L(LibraryCustomizationText.empty)).foregroundStyle(.secondary).padding(.horizontal, Spacing.gutter)
                     Button(L(LibraryCustomizationText.action), action: customize).padding(.horizontal, Spacing.gutter)
@@ -90,7 +64,6 @@ struct LibraryOverviewView: View {
             }.padding(.vertical, Spacing.sm)
         }
         .refreshable { library.scan(force: true) }
-        .task { await releases.checkOnOpen() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

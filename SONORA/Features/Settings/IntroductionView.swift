@@ -93,17 +93,23 @@ struct IntroductionView: View {
                 Spacer()
                 Text("\(index + 1) / \(pages.count)").font(.caption.monospacedDigit()).foregroundStyle(palette.onSurfaceVariant)
             }
-            Button(index == pages.count - 1 ? "Start listening" : "Continue") {
-                if index == pages.count - 1 { finish() }
-                else { withAnimation(reduceMotion ? nil : .easeInOut(duration: IntroductionMetrics.transitionDuration)) { selected = pages[index + 1].id } }
+            Button(action: advance) {
+                Text(index == pages.count - 1 ? "Start listening" : "Continue")
+                    .frame(maxWidth: .infinity, minHeight: IntroductionMetrics.buttonHeight)
+                    .contentShape(Capsule())
             }
             .accessibilityIdentifier("introductionPrimaryAction")
             .font(.system(size: 17, weight: .semibold)).foregroundStyle(palette.onPrimary)
-            .frame(maxWidth: .infinity, minHeight: IntroductionMetrics.buttonHeight)
             .background(palette.primary, in: Capsule()).buttonStyle(.plain)
         }
         .padding(.horizontal, IntroductionMetrics.horizontalPadding).padding(.vertical, 16)
         .background(palette.background.opacity(0.96))
+    }
+    private func advance() {
+        guard index < pages.count - 1 else { finish(); return }
+        var transaction = Transaction()
+        transaction.animation = reduceMotion ? nil : .easeInOut(duration: IntroductionMetrics.transitionDuration)
+        withTransaction(transaction) { selected = pages[index + 1].id }
     }
     private func finish() {
         if firstLaunch { settings.introductionCompleted = true }
@@ -123,7 +129,8 @@ private struct IntroductionIllustration: View {
                         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("SONORA").font(.system(size: 58, weight: .heavy)).tracking(-3)
+                        Text("SONORA").font(.system(size: 40, weight: .heavy)).tracking(-1.8)
+                            .lineLimit(1).minimumScaleFactor(0.72)
                         Text("YOUR MUSIC. YOUR SOUND.").font(.system(size: 12, weight: .medium)).foregroundStyle(palette.onSurfaceVariant)
                     }
                 }

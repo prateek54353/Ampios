@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import UIKit
 import MediaAccessibility
 
-enum SettingsPageRoute: String, Hashable { case appearance, language, visualizer, playback, audio, library, metadata, about, playerBackground, imageCredits, player, widgets, updates, lastFM }
+enum SettingsPageRoute: String, Hashable { case appearance, language, visualizer, playback, audio, library, metadata, about, playerBackground, imageCredits, player, widgets, lastFM }
 
 struct SettingsDestinationView: View {
     let page: SettingsPageRoute
@@ -12,7 +12,6 @@ struct SettingsDestinationView: View {
             switch page {
             case .player: NowPlayingSettingsView()
             case .widgets: WidgetSettingsView()
-            case .updates: SettingsPage { SettingsGroup(L("Updates")) { ReleaseCheckView() } }.navigationTitle(L("Updates"))
             case .appearance: AppearanceSettingsView()
             case .language: LanguageSettingsView()
             case .visualizer: VisualizerSettingsView()
@@ -98,7 +97,6 @@ struct SettingsView: View {
         .init(title: "Appearance & accessibility", subtitle: "Theme, system font, bold text and transparency", icon: "paintpalette.fill", page: .appearance, keywords: "SF Pro font bold rounded serif monospaced glass theme dark light blue accent color fuente negrita redondeada cristal tema oscuro claro azul acento"),
         .init(title: "Widgets & system controls", subtitle: "Widget styles, playback controls and diagnostics", icon: "rectangle.on.rectangle", page: .widgets, keywords: "widget lock screen control center shortcuts controles pantalla bloqueo atajos"),
         .init(title: "Language", subtitle: "App language", icon: "globe", page: .language, keywords: "language idioma español english"),
-        .init(title: "Updates", subtitle: "Installed version and available releases", icon: "arrow.down.circle", page: .updates, keywords: "version update release versión actualización ipa"),
         .init(title: "Help, privacy & about", subtitle: "Guide, privacy, version and source code", icon: "info.circle", page: .about, keywords: "privacy help guide credits about privacidad ayuda guía créditos"),
         .init(title: "Metadata & Artwork", subtitle: "Tags, cover art and online sources", icon: "number", page: .metadata, keywords: "tags artwork fetcher metadata etiquetas metadatos portadas proveedores"),
         .init(title: "Visualizer", subtitle: "Style and feel of the Now Playing visualizer", icon: "waveform", page: .visualizer, keywords: "visualizer spectrum motion sensitivity smoothing visualizador espectro movimiento sensibilidad suavizado"),
@@ -136,8 +134,6 @@ struct SettingsView: View {
                 SettingsLink(L("Wi-Fi Transfer"), subtitle: L("Send music from your computer to SONORA"), icon: "wifi", tool: .wifiTransfer)
             }
             SettingsGroup(L("Support")) {
-                SettingsLink(L("Updates"), subtitle: AppBuildVersion.version(in: Bundle.main.infoDictionary ?? [:]), icon: "arrow.down.circle", page: .updates)
-                Divider().padding(.leading, 72)
                 SettingsLink(L("Help, privacy & about"), subtitle: L("Guide, privacy, version and source code"), icon: "info.circle.fill", page: .about)
                 Divider().padding(.leading, 72)
                 SettingsLink("Last.fm", subtitle: "Connect your account and scrobble music", icon: "waveform.path", page: .lastFM)
