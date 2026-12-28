@@ -49,8 +49,7 @@ enum MusicHapticsISRCResolver {
     }
 
     private static func normalize(_ value: String) -> String {
-        value.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }
-            .map(String.init).joined()
+        String(value.lowercased().filter { $0.isLetter || $0.isNumber })
     }
 
     private static func isValidISRC(_ value: String) -> Bool {
