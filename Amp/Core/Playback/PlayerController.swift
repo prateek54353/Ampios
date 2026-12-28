@@ -989,6 +989,15 @@ final class PlayerController {
 
     private func observeAudioSession() {
         let center = NotificationCenter.default
+        if #available(iOS 18.0, *) {
+            observers.append(center.addObserver(
+                forName: MAMusicHapticsManager.activeStatusDidChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateNowPlaying() }
+            })
+        }
         observers.append(center.addObserver(forName: ArtworkLoader.didChange, object: nil, queue: .main) { [weak self] note in
             let path = note.object as? String
             MainActor.assumeIsolated {
@@ -1299,7 +1308,9 @@ final class PlayerController {
             MPNowPlayingInfoPropertyElapsedPlaybackTime: Double(currentPositionMs()) / 1000,
             MPNowPlayingInfoPropertyPlaybackRate: state.isPlaying ? 1.0 : 0.0,
         ]
-        if #available(iOS 18.0, *), settings?.musicHapticsEnabled != false {
+        if #available(iOS 18.0, *),
+           settings?.musicHapticsEnabled != false,
+           MAMusicHapticsManager.shared.isActive {
             if musicHapticsSongID == song.id, let musicHapticsISRC {
                 info[MPNowPlayingInfoPropertyInternationalStandardRecordingCode] = musicHapticsISRC
             } else {
