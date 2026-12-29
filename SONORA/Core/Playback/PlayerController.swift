@@ -77,6 +77,8 @@ final class PlayerController {
     @ObservationIgnored private var animatedArtwork: AnimatedArtwork?
     @ObservationIgnored private var animatedArtworkSongId: Int64?
     @ObservationIgnored private var animatedArtworkTask: Task<Void, Never>?
+    @ObservationIgnored private var animatedSquareVideoURL: URL?
+    @ObservationIgnored private var animatedTallVideoURL: URL?
     @ObservationIgnored var continuousContinuation: ((_ current: Song, _ existingIds: Set<Int64>, _ shuffled: Bool) -> [Song])?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var artwork: MPMediaItemArtwork?
@@ -1285,6 +1287,8 @@ final class PlayerController {
             animatedArtworkTask = nil
             animatedArtwork = nil
             animatedArtworkSongId = nil
+            animatedSquareVideoURL = nil
+            animatedTallVideoURL = nil
             MPNowPlayingInfoCenter.default().playbackState = .stopped
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             return
@@ -1358,6 +1362,8 @@ final class PlayerController {
         animatedArtworkTask = nil
         animatedArtworkSongId = nil
         animatedArtwork = nil
+        animatedSquareVideoURL = nil
+        animatedTallVideoURL = nil
         if let song = state.currentSong, enabled {
             updateAnimatedArtwork(for: song)
         }
@@ -1370,17 +1376,39 @@ final class PlayerController {
             animatedArtworkTask = nil
             animatedArtwork = nil
             animatedArtworkSongId = nil
+            animatedSquareVideoURL = nil
+            animatedTallVideoURL = nil
             return
         }
         guard animatedArtworkSongId != song.id else { return }
         animatedArtworkSongId = song.id
         animatedArtwork = nil
+        animatedSquareVideoURL = nil
+        animatedTallVideoURL = nil
         animatedArtworkTask?.cancel()
         guard let store = animatedArtworkStore else { return }
         animatedArtworkTask = Task { [weak self] in
             let result = await store.artwork(for: song)
             guard !Task.isCancelled, let self, self.state.currentSong?.id == song.id else { return }
+            // MediaPlayer's Lock Screen can time out while waiting for an HLS download and
+            // transcode. Materialize local clips before publishing animated artwork so its
+            // request handler can return immediately when the user expands the Lock Screen.
+            let squareVideo: URL?
+            if let result, let streamURL = result.squareStreamURL {
+                squareVideo = await store.localVideoFile(for: streamURL, artworkID: result.id + "|square", aspectRatio: 1)
+            } else {
+                squareVideo = nil
+            }
+            let tallVideo: URL?
+            if let result, let streamURL = result.tallStreamURL {
+                tallVideo = await store.localVideoFile(for: streamURL, artworkID: result.id + "|tall", aspectRatio: 0.75)
+            } else {
+                tallVideo = nil
+            }
+            guard !Task.isCancelled, self.state.currentSong?.id == song.id else { return }
             self.animatedArtwork = result
+            self.animatedSquareVideoURL = squareVideo
+            self.animatedTallVideoURL = tallVideo
             self.animatedArtworkTask = nil
             self.updateNowPlaying()
         }
@@ -1393,40 +1421,36 @@ final class PlayerController {
         let supported = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
 
         if supported.contains(MPNowPlayingInfoProperty1x1AnimatedArtwork),
-           let streamURL = animatedArtwork.squareStreamURL {
+           let videoURL = animatedSquareVideoURL {
             let artworkID = animatedArtwork.id + "|square"
             info[MPNowPlayingInfoProperty1x1AnimatedArtwork] = MPMediaItemAnimatedArtwork(
                 artworkID: artworkID,
                 previewImageRequestHandler: { requestedSize in
                     await store.previewImage(
-                        for: streamURL,
+                        for: videoURL,
                         artworkID: artworkID,
                         aspectRatio: 1,
                         requestedSize: requestedSize
                     )
                 },
-                videoAssetFileURLRequestHandler: { _ in
-                    await store.localVideoFile(for: streamURL, artworkID: artworkID, aspectRatio: 1)
-                }
+                videoAssetFileURLRequestHandler: { _ in videoURL }
             )
         }
 
         if supported.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork),
-           let streamURL = animatedArtwork.tallStreamURL {
+           let videoURL = animatedTallVideoURL {
             let artworkID = animatedArtwork.id + "|tall"
             info[MPNowPlayingInfoProperty3x4AnimatedArtwork] = MPMediaItemAnimatedArtwork(
                 artworkID: artworkID,
                 previewImageRequestHandler: { requestedSize in
                     await store.previewImage(
-                        for: streamURL,
+                        for: videoURL,
                         artworkID: artworkID,
                         aspectRatio: 0.75,
                         requestedSize: requestedSize
                     )
                 },
-                videoAssetFileURLRequestHandler: { _ in
-                    await store.localVideoFile(for: streamURL, artworkID: artworkID, aspectRatio: 0.75)
-                }
+                videoAssetFileURLRequestHandler: { _ in videoURL }
             )
         }
     }
