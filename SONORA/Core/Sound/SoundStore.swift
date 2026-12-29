@@ -160,6 +160,37 @@ final class SoundStore {
         }
     }
 
+    /// Imports a portable preset pack without replacing the current EQ or existing presets.
+    @discardableResult
+    func importCustomPresets(_ incoming: [EqPreset]) -> Int {
+        let valid = incoming.prefix(100).compactMap { preset -> EqPreset? in
+            let count = Equalizer.bandCount
+            guard !preset.name.trimmed.isEmpty, preset.bandGains.count == count,
+                  preset.bandFrequencies.count == count, preset.bandQs.count == count,
+                  preset.filterTypes.count == count,
+                  preset.bandGains.allSatisfy(\.isFinite), preset.bandFrequencies.allSatisfy(\.isFinite),
+                  preset.bandQs.allSatisfy(\.isFinite), preset.bassDb.map(\.isFinite) ?? true,
+                  preset.trebleDb.map(\.isFinite) ?? true else { return nil }
+            let frequencies = preset.bandFrequencies.map { $0.clamped(Equalizer.minFreqHz, Equalizer.maxFreqHz) }
+            guard zip(frequencies, frequencies.dropFirst()).allSatisfy({ pair in pair.0 < pair.1 }) else { return nil }
+            return EqPreset(
+                id: "custom_\(UUID().uuidString.lowercased())",
+                name: String(preset.name.trimmed.prefix(64)),
+                bandGains: preset.bandGains.map { $0.clamped(Equalizer.minGainDb, Equalizer.maxGainDb) },
+                bandFrequencies: frequencies,
+                bandQs: preset.bandQs.map { $0.clamped(Equalizer.minQ, Equalizer.maxQ) },
+                filterTypes: preset.filterTypes,
+                isCustom: true,
+                mode: preset.mode,
+                bassDb: preset.bassDb.map { $0.clamped(Equalizer.minToneDb, Equalizer.maxToneDb) },
+                trebleDb: preset.trebleDb.map { $0.clamped(Equalizer.minToneDb, Equalizer.maxToneDb) }
+            )
+        }
+        guard !valid.isEmpty else { return 0 }
+        change { $0.customPresets.append(contentsOf: valid) }
+        return valid.count
+    }
+
     func deleteCustomPreset(_ id: String) {
         guard settings.customPresets.contains(where: { $0.id == id }) else { return }
         let wasActive = settings.activePresetId == id

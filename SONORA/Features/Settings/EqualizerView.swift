@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct EqualizerView: View {
     @Environment(SoundStore.self) private var sound
@@ -6,6 +7,11 @@ struct EqualizerView: View {
     @Environment(\.palette) private var palette
     @State private var savingPreset = false
     @State private var presetName = ""
+    @State private var importingPresetPack = false
+    @State private var exportingPresetPack = false
+    @State private var exportDocument: EqualizerPresetPackDocument?
+    @State private var presetPackMessage = ""
+    @State private var showsPresetPackMessage = false
 
     var body: some View {
         let settings = sound.settings
@@ -59,6 +65,23 @@ struct EqualizerView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }.toolSectionAppearance()
+            Section {
+                Button { importingPresetPack = true } label: {
+                    Label(L("Import preset pack"), systemImage: "square.and.arrow.down")
+                }
+                Button(action: exportPresetPack) label: {
+                    Label(L("Export custom presets"), systemImage: "square.and.arrow.up")
+                }
+                .disabled(settings.customPresets.isEmpty)
+                Text(L("Move your custom parametric and graphic EQ presets between SONORA installs."))
+                    .font(.footnote).foregroundStyle(.secondary)
+            } header: { Text(L("Preset packs")) }
+            .toolSectionAppearance()
+            .alert(L("EQ preset packs"), isPresented: $showsPresetPackMessage) {
+                Button(L("OK"), role: .cancel) {}
+            } message: {
+                Text(presetPackMessage)
+            }
             if settings.mode == .parametric {
                 Section(L("Bands")) {
                     Stepper(L("Active bands: %d", settings.activeBandCount),
@@ -118,6 +141,39 @@ struct EqualizerView: View {
             Button(L("Cancel"), role: .cancel) {}
             Button(L("Save")) { sound.saveCustomPreset(presetName); presetName = "" }
         }
+        .fileImporter(isPresented: $importingPresetPack, allowedContentTypes: [.json]) { result in
+            importPresetPack(result)
+        }
+        .fileExporter(isPresented: $exportingPresetPack, document: exportDocument, contentType: .json,
+                      defaultFilename: "SONORA EQ Presets") { result in
+            if case .failure(let error) = result { showPresetPackMessage(error.localizedDescription) }
+            exportDocument = nil
+        }
+    }
+
+    private func exportPresetPack() {
+        guard !sound.settings.customPresets.isEmpty else { return }
+        exportDocument = EqualizerPresetPackDocument(pack: EqualizerPresetPack(presets: sound.settings.customPresets))
+        exportingPresetPack = true
+    }
+
+    private func importPresetPack(_ result: Result<URL, Error>) {
+        do {
+            let url = try result.get()
+            let didAccess = url.startAccessingSecurityScopedResource()
+            defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+            let document = try EqualizerPresetPackDocument(configuration: .init(file: FileWrapper(regularFileWithContents: Data(contentsOf: url))))
+            let count = sound.importCustomPresets(try document.pack.validatedPresets())
+            guard count > 0 else { throw PresetPackError.invalidCount }
+            showPresetPackMessage(L("Imported %d custom presets.", count))
+        } catch {
+            showPresetPackMessage(error.localizedDescription)
+        }
+    }
+
+    private func showPresetPackMessage(_ message: String) {
+        presetPackMessage = message
+        showsPresetPackMessage = true
     }
 
     private func labeledSlider(_ label: String, value: String, binding: Binding<Float>, range: ClosedRange<Float>) -> some View {
