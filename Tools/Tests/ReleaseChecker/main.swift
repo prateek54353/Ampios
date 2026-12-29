@@ -20,7 +20,30 @@ private struct CIReleaseHTTP: HTTPClient {
            let token, !token.isEmpty {
             requestHeaders["Authorization"] = "Bearer " + token
         }
-        return try await URLSessionHTTPClient(cachePolicy: .reloadIgnoringLocalCacheData).get(url, headers: requestHeaders)
+
+        // GitHub's API can take longer than the normal app timeout on a cold
+        // macOS runner. The live probe is allowed a few bounded retries so a
+        // transient runner/network delay does not fail the entire build after
+        // all deterministic release-check tests have passed.
+        var lastError: Error?
+        for attempt in 0..<3 {
+            do {
+                return try await URLSessionHTTPClient(
+                    cachePolicy: .reloadIgnoringLocalCacheData,
+                    timeout: 60
+                ).get(url, headers: requestHeaders)
+            } catch {
+                lastError = error
+                guard attempt < 2,
+                      let urlError = error as? URLError,
+                      [.timedOut, .cannotConnectToHost, .networkConnectionLost,
+                       .notConnectedToInternet, .cannotFindHost].contains(urlError.code) else {
+                    throw error
+                }
+                try await Task.sleep(for: .seconds(Double(attempt + 1) * 2))
+            }
+        }
+        throw lastError ?? URLError(.networkConnectionLost)
     }
 }
 
