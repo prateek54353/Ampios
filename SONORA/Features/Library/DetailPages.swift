@@ -1028,6 +1028,7 @@ struct ArtistDetailView: View {
                                 AlbumArtworkView(albumId: album.id, maxPixels: 360)
                                     .frame(width: 168, height: 168)
                                     .clipShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                                    .heroNavigationSource("album.\(album.id)")
                                     .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
                                 Text(album.title)
                                     .font(.system(size: 14.5, weight: .medium))

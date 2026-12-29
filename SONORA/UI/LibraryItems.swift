@@ -299,6 +299,7 @@ struct ArtworkTile<Cover: View>: View {
     let subtitle: String?
     var circular = false
     let action: () -> Void
+    var heroSource: String? = nil
     @ViewBuilder let cover: () -> Cover
     @Environment(\.palette) private var palette
 
@@ -309,6 +310,7 @@ struct ArtworkTile<Cover: View>: View {
                     .aspectRatio(1, contentMode: .fit)
                     .overlay { cover() }
                     .clipShape(circular ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)))
+                    .heroNavigationSource(heroSource)
                     .padding(.bottom, Spacing.sm - 2)
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(palette.onSurface).lineLimit(1)
                 if let subtitle {
@@ -325,7 +327,9 @@ struct AlbumTile: View {
     let action: () -> Void
 
     var body: some View {
-        ArtworkTile(title: album.title, subtitle: album.artist, action: action) { AlbumArtworkView(albumId: album.id) }
+        ArtworkTile(title: album.title, subtitle: album.artist, action: action, heroSource: "album.\(album.id)") {
+            AlbumArtworkView(albumId: album.id)
+        }
     }
 }
 
@@ -334,7 +338,9 @@ struct PlaylistTile: View {
     let action: () -> Void
 
     var body: some View {
-        ArtworkTile(title: playlist.name, subtitle: countLabel(playlist.songCount, "song"), action: action) { PlaylistCoverView(playlist: playlist) }
+        ArtworkTile(title: playlist.name, subtitle: countLabel(playlist.songCount, "song"), action: action, heroSource: "playlist.\(playlist.id)") {
+            PlaylistCoverView(playlist: playlist)
+        }
     }
 }
 
@@ -344,7 +350,7 @@ struct ArtistTile: View {
 
     var body: some View {
         ArtworkTile(title: artist.name, subtitle: "\(countLabel(artist.songCount, "song")) · \(countLabel(artist.albumCount, "album"))",
-                    circular: true, action: action) { ArtistArtworkView(artist: artist) }
+                    circular: true, action: action, heroSource: "artist.\(artist.id)") { ArtistArtworkView(artist: artist) }
     }
 }
 

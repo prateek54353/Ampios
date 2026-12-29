@@ -126,6 +126,7 @@ struct SoundCapsuleView: View {
                                 AlbumArtworkView(albumId: ranked.album.id)
                                     .frame(width: 148, height: 148)
                                     .clipShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                                    .heroNavigationSource("album.\(ranked.album.id)")
                                     .overlay(alignment: .topLeading) { badge(index + 1).padding(Spacing.sm) }
                                 Text(ranked.album.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                                 Text(ranked.album.artist).font(.caption).foregroundStyle(palette.onSurfaceVariant).lineLimit(1)
@@ -149,6 +150,7 @@ struct SoundCapsuleView: View {
                                 ArtistArtworkView(artist: ranked.artist, fontSize: 36)
                                     .frame(width: 112, height: 112)
                                     .clipShape(Circle())
+                                    .heroNavigationSource("artist.\(ranked.artist.id)")
                                     .overlay(alignment: .topLeading) { badge(index + 1) }
                                 Text(ranked.artist.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                                 Text(playsLabel(ranked.plays)).font(.caption2).foregroundStyle(palette.onSurfaceVariant)

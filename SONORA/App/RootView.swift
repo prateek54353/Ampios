@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 /// Persistent section stacks, full player and tools share the same bottom navigation.
 struct RootView: View {
+    @Namespace private var heroNamespace
     @State private var whatsNewTag: String?
     @Environment(AppSettings.self) private var settings
     @Environment(LibraryStore.self) private var library
@@ -240,10 +241,13 @@ struct RootView: View {
                 .background(palette.background.ignoresSafeArea())
                 .modifier(AdaptiveNavigationBarGlass())
                 .navigationTitle(section.label)
-                .navigationDestination(for: Route.self) { route in destination(route) }
+                .navigationDestination(for: Route.self) { route in
+                    destination(route).heroNavigationDestination(route.heroNavigationID, in: heroNamespace)
+                }
                 .safeAreaInset(edge: .bottom) { Color.clear.frame(height: chromeHeight) }
         }
         .environment(\.artworkSection, section)
+        .environment(\.heroNavigationNamespace, heroNamespace)
     }
 
     @ViewBuilder
