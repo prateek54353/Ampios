@@ -145,6 +145,32 @@ final class TransitionStageKernelTests: XCTestCase {
 }
 
 final class EqTests: XCTestCase {
+    func testImportsPowerampParametricPresetJSON() throws {
+        let json = #"""
+        [{
+          "name": "Bass & Treble",
+          "preamp": 0.0,
+          "parametric": true,
+          "bands": [
+            {"type": 0, "channels": 0, "frequency": 90, "q": 0.8, "gain": 0.0, "color": 0},
+            {"type": 1, "channels": 0, "frequency": 10000, "q": 0.6, "gain": 0.0, "color": 0},
+            {"type": 0, "channels": 0, "frequency": 100, "q": 1.03, "gain": 10.5, "color": -11206656},
+            {"type": 1, "channels": 0, "frequency": 8000, "q": 0.83, "gain": 6.2, "color": -16764160}
+          ]
+        }]
+        """#.data(using: .utf8)!
+        let presets = try PowerampPresetImporter.decode(json)
+        let preset = try XCTUnwrap(presets.first)
+        XCTAssertEqual(preset.name, "Bass & Treble")
+        XCTAssertEqual(preset.mode, .parametric)
+        XCTAssertEqual(preset.bandGains.count, Equalizer.bandCount)
+        XCTAssertTrue(preset.bandFrequencies[0] < preset.bandFrequencies[1])
+        XCTAssertTrue(preset.filterTypes.contains(.lowShelf))
+        XCTAssertTrue(preset.filterTypes.contains(.highShelf))
+        XCTAssertTrue(zip(preset.bandFrequencies, preset.bandFrequencies.dropFirst()).allSatisfy { pair in pair.0 < pair.1 })
+        XCTAssertEqual(preset.bandGains.max() ?? 0, 10.5, accuracy: 0.01)
+    }
+
     func testPeakingBandBoostsItsFrequency() {
         var settings = SoundSettings()
         settings.bands[3].gainDb = 6

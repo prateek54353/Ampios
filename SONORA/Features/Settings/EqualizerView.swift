@@ -1,10 +1,57 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+private enum EqualizerPanel: String, CaseIterable, Hashable {
+    case equalizer, tone, limit
+    var title: String {
+        switch self {
+        case .equalizer: L("EQ")
+        case .tone: L("Tone")
+        case .limit: L("Limit")
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .equalizer: "slider.vertical.3"
+        case .tone: "circle.lefthalf.filled"
+        case .limit: "waveform.path.ecg"
+        }
+    }
+}
+
+private enum PresetSourceFilter: String, CaseIterable, Hashable {
+    case all, user, builtIn
+    var title: String {
+        switch self {
+        case .all: L("All")
+        case .user: L("User")
+        case .builtIn: L("Built-in")
+        }
+    }
+}
+
+private enum PresetModeFilter: String, CaseIterable, Hashable {
+    case all, graphic, parametric
+    var title: String {
+        switch self {
+        case .all: L("All")
+        case .graphic: L("Graphic")
+        case .parametric: L("Parametric")
+        }
+    }
+}
+
 struct EqualizerView: View {
     @Environment(SoundStore.self) private var sound
     @Environment(AppRouter.self) private var router
+    @Environment(AppSettings.self) private var appSettings
+    @Environment(PlayerController.self) private var player
     @Environment(\.palette) private var palette
+    @State private var panel: EqualizerPanel = .equalizer
+    @State private var showsPresetPicker = false
+    @State private var presetSearch = ""
+    @State private var presetSource: PresetSourceFilter = .all
+    @State private var presetMode: PresetModeFilter = .all
     @State private var savingPreset = false
     @State private var presetName = ""
     @State private var importingPresetPack = false
@@ -16,126 +63,29 @@ struct EqualizerView: View {
     var body: some View {
         let settings = sound.settings
         let selected = settings.selectedBandIndex.clamped(0, settings.activeBandCount - 1)
-        let band = settings.bands[selected]
-        Form {
-            Section {
-                Toggle(isOn: Binding(get: { settings.isEqEnabled }, set: sound.setEqEnabled)) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L("Equalizer"))
-                        Text(settings.isEqEnabled ? L("Active in the audio signal path") : L("Bypassed; original signal is unchanged"))
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
+        let storedBand = settings.bands[selected]
+        let band = settings.mode == .smartGraphic
+            ? BandConfig(frequencyHz: Equalizer.graphicFrequencies[selected], gainDb: settings.graphicGains[selected])
+            : storedBand
+        ScrollView {
+            VStack(spacing: 18) {
+                enableCard(settings.isEqEnabled)
+                presetBar(settings)
+                switch panel {
+                case .equalizer: equalizerPanel(settings, selected: selected, band: band)
+                case .tone: tonePanel(settings)
+                case .limit: limitPanel
                 }
-                .accessibilityIdentifier("equalizerEnabled")
-            }.toolSectionAppearance()
-            Section(L("Equalizer mode")) {
-                Picker(L("Mode"), selection: Binding(get: { settings.mode }, set: sound.setMode)) {
-                    Text(L("Parametric")).tag(EqualizerMode.parametric)
-                    Text(L("Smart Graphic")).tag(EqualizerMode.smartGraphic)
-                }.pickerStyle(.segmented)
-            }.toolSectionAppearance()
-            Section(L("Preset & curve")) {
-                HStack {
-                    Menu {
-                        ForEach(settings.allPresets) { preset in Button(L(preset.name)) { sound.applyPreset(preset.id) } }
-                        if !settings.customPresets.isEmpty {
-                            Menu(L("Delete a custom preset")) {
-                                ForEach(settings.customPresets) { preset in
-                                    Button(preset.name, role: .destructive) { sound.deleteCustomPreset(preset.id) }
-                                }
-                            }
-                        }
-                    } label: {
-                        HStack {
-                            Text(L("Preset")); Spacer()
-                            Text(L(settings.allPresets.first { $0.id == settings.activePresetId }?.name ?? "Custom")).foregroundStyle(.secondary)
-                            Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    Button { savingPreset = true } label: { Image(systemName: "square.and.arrow.down") }.buttonStyle(.borderless)
-                    Button { sound.resetToFlat() } label: { Image(systemName: "arrow.counterclockwise") }.buttonStyle(.borderless)
-                }
-                if settings.mode == .parametric {
-                    EqCurve(settings: settings, selected: selected, onSelect: sound.setSelectedBandIndex,
-                            onDrag: { i, hz, gain in sound.setBandFrequencyAndGain(i, hz, gain) })
-                        .frame(height: 200)
-                        .listRowInsets(EdgeInsets(top: Spacing.sm, leading: Spacing.sm, bottom: Spacing.sm, trailing: Spacing.sm))
-                } else {
-                    Text(L("Eight fixed frequency bands with smooth, overlapping response."))
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-            }.toolSectionAppearance()
-            Section {
-                Button { importingPresetPack = true } label: {
-                    Label(L("Import preset pack"), systemImage: "square.and.arrow.down")
-                }
-                Button(action: exportPresetPack) label: {
-                    Label(L("Export custom presets"), systemImage: "square.and.arrow.up")
-                }
-                .disabled(settings.customPresets.isEmpty)
-                Text(L("Move your custom parametric and graphic EQ presets between SONORA installs."))
-                    .font(.footnote).foregroundStyle(.secondary)
-            } header: { Text(L("Preset packs")) }
-            .toolSectionAppearance()
-            .alert(L("EQ preset packs"), isPresented: $showsPresetPackMessage) {
-                Button(L("OK"), role: .cancel) {}
-            } message: {
-                Text(presetPackMessage)
             }
-            if settings.mode == .parametric {
-                Section(L("Bands")) {
-                    Stepper(L("Active bands: %d", settings.activeBandCount),
-                            value: Binding(get: { settings.activeBandCount }, set: sound.setActiveBandCount),
-                            in: Equalizer.minBandCount...Equalizer.bandCount)
-                    Picker(L("Band"), selection: Binding(get: { selected }, set: sound.setSelectedBandIndex)) {
-                        ForEach(0..<settings.activeBandCount, id: \.self) { Text("\($0 + 1)").tag($0) }
-                    }.pickerStyle(.segmented)
-                }.toolSectionAppearance().disabled(!settings.isEqEnabled)
-                Section(L("Band %d", selected + 1)) {
-                    let first = selected == 0, last = selected == settings.activeBandCount - 1
-                    if first || last || band.filterType != .peaking {
-                        let shelf: FilterType = band.filterType != .peaking ? band.filterType : (first ? .lowShelf : .highShelf)
-                        Picker(L("Filter type"), selection: Binding(get: { band.filterType == shelf ? 1 : 0 },
-                                                                      set: { sound.setFilterType(selected, $0 == 1 ? shelf : .peaking) })) {
-                            Text(L("Bell")).tag(0); Text(L("Shelf")).tag(1)
-                        }.pickerStyle(.segmented)
-                    }
-                    labeledSlider(L("Center frequency"), value: formatFrequency(band.frequencyHz),
-                                  binding: Binding(get: { frequencyToNormalized(band.frequencyHz) },
-                                                   set: { sound.setBandFrequency(selected, normalizedToFrequency($0)) }), range: 0...1)
-                    labeledSlider(L("Gain"), value: formatGain(band.gainDb),
-                                  binding: Binding(get: { band.gainDb }, set: { sound.setBandGain(selected, $0) }),
-                                  range: Equalizer.minGainDb...Equalizer.maxGainDb)
-                    labeledSlider(L("Q-factor (sharpness)"), value: String(format: "%.2f", band.q),
-                                  binding: Binding(get: { band.q }, set: { sound.setBandQ(selected, $0) }),
-                                  range: Equalizer.minQ...Equalizer.maxQ)
-                }.toolSectionAppearance().disabled(!settings.isEqEnabled)
-            } else {
-                Section(L("Graphic bands")) {
-                    ForEach(0..<Equalizer.bandCount, id: \.self) { i in
-                        labeledSlider(formatFrequency(Equalizer.graphicFrequencies[i]), value: formatGain(settings.graphicGains[i]),
-                                      binding: Binding(get: { settings.graphicGains[i] }, set: { sound.setGraphicBandGain(i, $0) }),
-                                      range: Equalizer.minGainDb...Equalizer.maxGainDb)
-                    }
-                }.toolSectionAppearance().disabled(!settings.isEqEnabled)
-            }
-            Section(L("Bass & treble")) {
-                labeledSlider(L("Bass"), value: formatGain(settings.bassDb),
-                              binding: Binding(get: { settings.bassDb }, set: sound.setBassGain),
-                              range: Equalizer.minToneDb...Equalizer.maxToneDb)
-                labeledSlider(L("Treble"), value: formatGain(settings.trebleDb),
-                              binding: Binding(get: { settings.trebleDb }, set: sound.setTrebleGain),
-                              range: Equalizer.minToneDb...Equalizer.maxToneDb)
-            }.toolSectionAppearance().disabled(!settings.isEqEnabled)
-            Section(L("Automatic anti-clipping")) {
-                LabeledContent(L("Preamp"), value: formatGain(sound.automaticPreampDb))
-                Text(L("SONORA automatically lowers preamp gain to preserve headroom for combined EQ boosts."))
-                    .font(.footnote).foregroundStyle(.secondary)
-            }.toolSectionAppearance()
+            .padding(.horizontal, Spacing.lg)
+            .padding(.top, Spacing.md)
+            .padding(.bottom, Spacing.xxl)
         }
         .contentMargins(.bottom, router.presentedTool != nil ? AppNavigationMetrics.reservedHeight + Spacing.lg : Spacing.xxl, for: .scrollContent)
         .modifier(ToolPageAppearance()).tracksLibraryScrolling(usesUIKit: true)
         .navigationTitle(L("Equalizer"))
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom, spacing: 0) { panelPicker }
         .alert(L("Save custom preset"), isPresented: $savingPreset) {
             TextField(L("Preset name"), text: $presetName)
             Button(L("Cancel"), role: .cancel) {}
@@ -149,6 +99,294 @@ struct EqualizerView: View {
             if case .failure(let error) = result { showPresetPackMessage(error.localizedDescription) }
             exportDocument = nil
         }
+        .sheet(isPresented: $showsPresetPicker) { presetPicker.preferredColorScheme(.dark) }
+    }
+
+    private func enableCard(_ enabled: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L("Equalizer")).font(.headline)
+                    Text(enabled ? L("Active in the audio signal path") : L("Bypassed; original signal is unchanged"))
+                        .font(.footnote).foregroundStyle(palette.onSurfaceVariant)
+                }
+                Spacer()
+                Toggle(L("Equalizer"), isOn: Binding(get: { sound.settings.isEqEnabled }, set: sound.setEqEnabled))
+                    .labelsHidden().disabled(player.engine.bitPerfectEnabled).accessibilityIdentifier("equalizerEnabled")
+            }
+            if player.engine.bitPerfectEnabled {
+                Text(L("Bit-Perfect mode bypasses EQ and tone processing."))
+                    .font(.footnote).foregroundStyle(palette.onSurfaceVariant)
+                Button(L("Turn off Bit-Perfect to use EQ")) {
+                    appSettings.bitPerfectMode = false
+                    player.setBitPerfect(false)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.primary)
+                .accessibilityIdentifier("disableBitPerfectForEQ")
+            } else if player.engine.isReady && !player.engine.hasProcessing {
+                Text(L("The audio processor did not start. EQ settings are saved, but they are not being applied to playback."))
+                    .font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .padding(Spacing.lg)
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+    }
+
+    private func presetBar(_ settings: SoundSettings) -> some View {
+        HStack(spacing: Spacing.sm) {
+            Button { showsPresetPicker = true } label: {
+                HStack(spacing: Spacing.md) {
+                    Image(systemName: settings.mode == .parametric ? "slider.vertical.3" : "chart.bar.xaxis")
+                        .foregroundStyle(palette.primary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L(settings.allPresets.first { $0.id == settings.activePresetId }?.name ?? "Custom"))
+                            .font(.headline).foregroundStyle(palette.onSurface)
+                        Text(settings.mode == .parametric ? L("Parametric preset") : L("Graphic preset"))
+                            .font(.caption).foregroundStyle(palette.onSurfaceVariant)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold)).foregroundStyle(palette.onSurfaceVariant)
+                }
+                .padding(Spacing.lg)
+                .contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("openEqualizerPresets")
+            Menu {
+                Button(L("Save custom preset"), systemImage: "square.and.arrow.down") { savingPreset = true }
+                Button(L("Import preset file"), systemImage: "square.and.arrow.down.on.square") { importingPresetPack = true }
+                Button(L("Export custom presets"), systemImage: "square.and.arrow.up", action: exportPresetPack)
+                    .disabled(settings.customPresets.isEmpty)
+                if !settings.customPresets.isEmpty {
+                    Menu(L("Delete custom preset")) {
+                        ForEach(settings.customPresets) { preset in
+                            Button(preset.name, role: .destructive) { sound.deleteCustomPreset(preset.id) }
+                        }
+                    }
+                }
+                Divider()
+                Button(L("Reset to Flat"), systemImage: "arrow.counterclockwise") { sound.resetToFlat() }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.title3).foregroundStyle(palette.onSurfaceVariant)
+                    .frame(width: 42, height: 48).contentShape(Rectangle())
+            }
+            .accessibilityLabel(L("Equalizer options"))
+        }
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        .alert(L("EQ preset packs"), isPresented: $showsPresetPackMessage) {
+            Button(L("OK"), role: .cancel) {}
+        } message: { Text(presetPackMessage) }
+    }
+
+    @ViewBuilder private func equalizerPanel(_ settings: SoundSettings, selected: Int, band: BandConfig) -> some View {
+        if settings.mode == .parametric {
+            EqCurve(settings: settings, selected: selected, onSelect: sound.setSelectedBandIndex,
+                    onDrag: { i, hz, gain in sound.setBandFrequencyAndGain(i, hz, gain) })
+                .frame(height: 190)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+                .accessibilityIdentifier("equalizerResponseCurve")
+        } else {
+            graphicCurve(settings)
+                .frame(height: 190)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        }
+
+        ScrollView(.horizontal) {
+            HStack(spacing: Spacing.sm) {
+                ForEach(0..<settings.activeBandCount, id: \.self) { index in
+                    bandCard(settings, index: index, selected: selected)
+                }
+                if settings.mode == .parametric && settings.activeBandCount < Equalizer.bandCount {
+                    Button {
+                        sound.setActiveBandCount(settings.activeBandCount + 1)
+                        sound.setSelectedBandIndex(settings.activeBandCount)
+                    } label: {
+                        Label(L("Add band"), systemImage: "plus")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(width: 112, height: 94)
+                            .background(palette.surface, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                    }.buttonStyle(.plain)
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .disabled(!settings.isEqEnabled)
+
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            HStack {
+                Text(L("Band %d", selected + 1)).font(.headline)
+                Spacer()
+                if settings.mode == .parametric {
+                    Menu {
+                        Button(L("Bell filter")) { sound.setFilterType(selected, .peaking) }
+                        Button(L("Low shelf")) { sound.setFilterType(selected, .lowShelf) }
+                        Button(L("High shelf")) { sound.setFilterType(selected, .highShelf) }
+                    } label: {
+                        Label(L(band.filterType.rawValue), systemImage: "slider.horizontal.3")
+                            .font(.caption.weight(.medium))
+                    }
+                }
+            }
+            labeledSlider(L("Gain"), value: formatGain(band.gainDb),
+                          binding: Binding(get: { settings.mode == .smartGraphic ? settings.graphicGains[selected] : band.gainDb },
+                                           set: { if settings.mode == .smartGraphic { sound.setGraphicBandGain(selected, $0) } else { sound.setBandGain(selected, $0) } }),
+                          range: Equalizer.minGainDb...Equalizer.maxGainDb)
+            if settings.mode == .parametric {
+                labeledSlider(L("Frequency"), value: formatFrequency(band.frequencyHz),
+                              binding: Binding(get: { frequencyToNormalized(band.frequencyHz) },
+                                               set: { sound.setBandFrequency(selected, normalizedToFrequency($0)) }), range: 0...1)
+                labeledSlider("Q", value: String(format: "%.2f", band.q),
+                              binding: Binding(get: { band.q }, set: { sound.setBandQ(selected, $0) }),
+                              range: Equalizer.minQ...Equalizer.maxQ)
+            }
+        }
+        .padding(Spacing.lg)
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        .disabled(!settings.isEqEnabled)
+        .accessibilityIdentifier("selectedEqualizerBandControls")
+    }
+
+    private func bandCard(_ settings: SoundSettings, index: Int, selected: Int) -> some View {
+        let gain = settings.mode == .smartGraphic ? settings.graphicGains[index] : settings.bands[index].gainDb
+        let frequency = settings.mode == .smartGraphic ? Equalizer.graphicFrequencies[index] : settings.bands[index].frequencyHz
+        let band = settings.bands[index]
+        return Button { sound.setSelectedBandIndex(index) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("\(index + 1)").font(.caption.weight(.bold))
+                    Spacer()
+                    Image(systemName: band.filterType == .peaking ? "circle.fill" : "line.3.horizontal.decrease")
+                        .font(.caption2)
+                }
+                Spacer(minLength: 3)
+                Text(formatGain(gain)).font(.headline.monospacedDigit())
+                Text(formatFrequency(frequency))
+                    .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            .foregroundStyle(index == selected ? palette.onPrimary : palette.onSurface)
+            .padding(Spacing.md)
+            .frame(width: 98, height: 94, alignment: .leading)
+            .background(index == selected ? palette.primary : palette.surface,
+                        in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("Band %d, %@, %@", index + 1, formatFrequency(frequency), formatGain(gain)))
+        .accessibilityIdentifier("equalizerBand.\(index)")
+    }
+
+    private func graphicCurve(_ settings: SoundSettings) -> some View {
+        GeometryReader { geometry in
+            let gains = settings.graphicGains
+            Canvas { context, size in
+                var base = Path(); base.move(to: CGPoint(x: 0, y: size.height / 2)); base.addLine(to: CGPoint(x: size.width, y: size.height / 2))
+                context.stroke(base, with: .color(palette.outline.opacity(0.5)), lineWidth: 1)
+                var curve = Path()
+                for index in gains.indices {
+                    let x = size.width * CGFloat(index) / CGFloat(max(gains.count - 1, 1))
+                    let y = size.height * (1 - CGFloat(gains[index] - Equalizer.minGainDb) / CGFloat(Equalizer.maxGainDb - Equalizer.minGainDb))
+                    if index == 0 { curve.move(to: CGPoint(x: x, y: y)) } else { curve.addLine(to: CGPoint(x: x, y: y)) }
+                }
+                context.stroke(curve, with: .color(palette.primary), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+            }
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+            .overlay(alignment: .topLeading) { Text(L("Graphic EQ")).font(.caption.weight(.semibold)).foregroundStyle(palette.onSurfaceVariant).padding(Spacing.md) }
+        }
+    }
+
+    private func tonePanel(_ settings: SoundSettings) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            Text(L("Tone controls")).font(.title3.weight(.semibold))
+            toneControl(L("Bass"), value: settings.bassDb, binding: Binding(get: { settings.bassDb }, set: sound.setBassGain))
+            toneControl(L("Treble"), value: settings.trebleDb, binding: Binding(get: { settings.trebleDb }, set: sound.setTrebleGain))
+        }
+        .padding(Spacing.lg)
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        .disabled(!settings.isEqEnabled)
+    }
+
+    private func toneControl(_ title: String, value: Float, binding: Binding<Float>) -> some View {
+        VStack(spacing: Spacing.sm) {
+            HStack { Text(title).font(.headline); Spacer(); Text(formatGain(value)).foregroundStyle(palette.primary).monospacedDigit() }
+            Slider(value: binding, in: Equalizer.minToneDb...Equalizer.maxToneDb)
+        }
+    }
+
+    private var limitPanel: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            Label(L("Automatic headroom"), systemImage: "waveform.path.ecg").font(.title3.weight(.semibold))
+            HStack { Text(L("Preamp")); Spacer(); Text(formatGain(sound.automaticPreampDb)).monospacedDigit().foregroundStyle(palette.primary) }
+            Text(L("SONORA lowers preamp gain when EQ boosts could clip. It preserves your EQ curve and is separate from a peak limiter."))
+                .font(.footnote).foregroundStyle(palette.onSurfaceVariant)
+        }
+        .padding(Spacing.lg)
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+    }
+
+    private var panelPicker: some View {
+        HStack(spacing: Spacing.sm) {
+            ForEach(EqualizerPanel.allCases, id: \.self) { item in
+                Button { panel = item } label: {
+                    Label(item.title, systemImage: item.symbol)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .foregroundStyle(panel == item ? palette.onPrimary : palette.onSurfaceVariant)
+                        .background(panel == item ? palette.primary : palette.surface, in: Capsule())
+                }.buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, Spacing.lg).padding(.vertical, Spacing.sm)
+        .background(palette.background.opacity(0.97))
+    }
+
+    private var presetPicker: some View {
+        let visible = sound.settings.allPresets.filter { preset in
+            let isUser = preset.isCustom
+            let sourceMatches = presetSource == .all || (presetSource == .user ? isUser : !isUser)
+            let mode = preset.mode ?? .parametric
+            let modeMatches = presetMode == .all || (presetMode == .graphic ? mode == .smartGraphic : mode == .parametric)
+            return sourceMatches && modeMatches && (presetSearch.isEmpty || preset.name.localizedCaseInsensitiveContains(presetSearch))
+        }
+        return NavigationStack {
+            List {
+                Section {
+                    Picker(L("Source"), selection: $presetSource) {
+                        ForEach(PresetSourceFilter.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }.pickerStyle(.segmented)
+                    Picker(L("EQ mode"), selection: $presetMode) {
+                        ForEach(PresetModeFilter.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }.pickerStyle(.segmented)
+                }
+                Section {
+                    ForEach(visible) { preset in
+                        Button {
+                            sound.applyPreset(preset.id)
+                            showsPresetPicker = false
+                        } label: {
+                            HStack(spacing: Spacing.md) {
+                                Image(systemName: preset.mode == .smartGraphic ? "chart.bar.xaxis" : "slider.vertical.3")
+                                    .foregroundStyle(palette.primary).frame(width: 26)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(preset.name).foregroundStyle(palette.onSurface)
+                                    Text(preset.isCustom ? L("User preset") : L("Built-in preset"))
+                                        .font(.caption).foregroundStyle(palette.onSurfaceVariant)
+                                }
+                                Spacer()
+                                if sound.settings.activePresetId == preset.id { Image(systemName: "checkmark").foregroundStyle(palette.primary) }
+                            }
+                        }.buttonStyle(.plain)
+                    }
+                    if visible.isEmpty { Text(L("No matching presets")).foregroundStyle(palette.onSurfaceVariant) }
+                }
+            }
+            .searchable(text: $presetSearch, prompt: L("Search presets"))
+            .scrollContentBackground(.hidden)
+            .background(palette.background)
+            .navigationTitle(L("Presets"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { showsPresetPicker = false } } }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     private func exportPresetPack() {
@@ -162,10 +400,17 @@ struct EqualizerView: View {
             let url = try result.get()
             let didAccess = url.startAccessingSecurityScopedResource()
             defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
-            let document = try EqualizerPresetPackDocument(configuration: .init(file: FileWrapper(regularFileWithContents: Data(contentsOf: url))))
-            let count = sound.importCustomPresets(try document.pack.validatedPresets())
+            let data = try Data(contentsOf: url)
+            let presets: [EqPreset]
+            if let pack = try? JSONDecoder().decode(EqualizerPresetPack.self, from: data),
+               let checked = try? pack.validatedPresets() {
+                presets = checked
+            } else {
+                presets = try PowerampPresetImporter.decode(data)
+            }
+            let count = sound.importCustomPresets(presets)
             guard count > 0 else { throw PresetPackError.invalidCount }
-            showPresetPackMessage(L("Imported %d custom presets.", count))
+            showPresetPackMessage(L("Imported %d presets. SONORA keeps its automatic anti-clipping preamp.", count))
         } catch {
             showPresetPackMessage(error.localizedDescription)
         }

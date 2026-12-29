@@ -112,6 +112,8 @@ final class SoundStore {
         change { settings in
             settings.activePresetId = id
             settings.mode = preset.mode ?? .parametric
+            settings.activeBandCount = Equalizer.bandCount
+            settings.selectedBandIndex = settings.selectedBandIndex.clamped(0, Equalizer.bandCount - 1)
             settings.graphicGains = preset.bandGains.map { $0.clamped(Equalizer.minGainDb, Equalizer.maxGainDb) }
             settings.bassDb = preset.bassDb ?? 0
             settings.trebleDb = preset.trebleDb ?? 0
