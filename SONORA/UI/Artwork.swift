@@ -68,10 +68,22 @@ struct AlbumArtworkView: View {
     let albumId: Int64
     var maxPixels = 320
     var immersiveHero = false
+    var animateCustomCover = false
     @Environment(LibraryStore.self) private var library
+    @Environment(AnimatedArtworkStore.self) private var animatedArtwork
 
     var body: some View {
-        SongArtworkView(url: library.albumCoverSong[albumId]?.url, maxPixels: maxPixels, placeholder: "square.stack", immersiveHero: immersiveHero)
+        if let custom = animatedArtwork.manualArtwork(for: albumId), let videoURL = custom.squareStreamURL {
+            if animateCustomCover {
+                AnimatedArtworkVideoView(url: videoURL, isPlaying: true)
+            } else if let previewPath = animatedArtwork.manualPreviewPath(for: albumId) {
+                FileImageView(path: previewPath, maxPixels: maxPixels) {
+                    SongArtworkView(url: library.albumCoverSong[albumId]?.url, maxPixels: maxPixels, placeholder: "square.stack", immersiveHero: immersiveHero)
+                }
+            }
+        } else {
+            SongArtworkView(url: library.albumCoverSong[albumId]?.url, maxPixels: maxPixels, placeholder: "square.stack", immersiveHero: immersiveHero)
+        }
     }
 }
 

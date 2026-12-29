@@ -1,14 +1,36 @@
 import AVFoundation
 import CoreImage
+import CoreVideo
 import CryptoKit
 import Foundation
+import ImageIO
 import Observation
+import UniformTypeIdentifiers
 import UIKit
 
 struct AnimatedArtwork: Equatable, Sendable {
     let id: String
     let squareStreamURL: URL?
     let tallStreamURL: URL?
+}
+
+enum ManualAnimatedCoverError: LocalizedError {
+    case unsupported, cannotReadGIF, cannotWriteVideo, exportFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .unsupported: "Choose a video or GIF file."
+        case .cannotReadGIF: "SONORA couldn't read this GIF."
+        case .cannotWriteVideo: "SONORA couldn't prepare the animated cover video."
+        case .exportFailed: "SONORA couldn't convert this video for album artwork."
+        }
+    }
+}
+
+private struct ManualAnimatedCover: Codable, Sendable {
+    let squarePath: String
+    let tallPath: String
+    let previewPath: String
 }
 
 /// Resolves the m8tec artwork lookup into a local, normalized video asset for Apple's Lock Screen API.
@@ -37,6 +59,8 @@ final class AnimatedArtworkStore {
     private let cacheLifetime: TimeInterval = 60 * 60 * 24 * 30
     private let assetDirectory: URL
     private var entries: [String: CacheEntry]
+    private var manualCovers: [String: ManualAnimatedCover]
+    private(set) var manualArtworkRevision = 0
     @ObservationIgnored private var assetTasks: [String: Task<URL?, Never>] = [:]
 
     init() {
@@ -48,9 +72,16 @@ final class AnimatedArtworkStore {
         } else {
             entries = [:]
         }
+        if let data = UserDefaults.standard.data(forKey: "sonora.animated-artwork.manual.v1"),
+           let decoded = try? JSONDecoder().decode([String: ManualAnimatedCover].self, from: data) {
+            manualCovers = decoded
+        } else {
+            manualCovers = [:]
+        }
     }
 
     func artwork(for song: Song) async -> AnimatedArtwork? {
+        if let custom = manualArtwork(for: song.albumId) { return custom }
         let artist = song.artist.trimmingCharacters(in: .whitespacesAndNewlines)
         let album = song.album.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !artist.isEmpty, !album.isEmpty else { return nil }
@@ -95,6 +126,164 @@ final class AnimatedArtworkStore {
         } catch {
             return nil
         }
+    }
+
+    func manualArtwork(for albumId: Int64) -> AnimatedArtwork? {
+        guard let cover = manualCovers[String(albumId)] else { return nil }
+        let square = URL(fileURLWithPath: cover.squarePath)
+        let tall = URL(fileURLWithPath: cover.tallPath)
+        guard FileManager.default.fileExists(atPath: square.path),
+              FileManager.default.fileExists(atPath: tall.path) else { return nil }
+        return AnimatedArtwork(id: "manual|\(albumId)|\(square.lastPathComponent)|\(tall.lastPathComponent)",
+                               squareStreamURL: square, tallStreamURL: tall)
+    }
+
+    func manualPreviewPath(for albumId: Int64) -> String? {
+        manualCovers[String(albumId)]?.previewPath
+    }
+
+    func assignManualArtwork(from sourceURL: URL, to albumId: Int64) async throws {
+        let ext = sourceURL.pathExtension.lowercased()
+        guard ext == "gif" || UTType(filenameExtension: ext)?.conforms(to: .movie) == true
+                || ["mp4", "mov", "m4v"].contains(ext) else { throw ManualAnimatedCoverError.unsupported }
+        let directory = assetDirectory.appendingPathComponent("Manual", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let identity = "\(albumId)|\(sourceURL.lastPathComponent)|\(Date().timeIntervalSince1970)"
+        let digest = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
+        let source = directory.appendingPathComponent("\(digest).source.\(ext)")
+        try? FileManager.default.removeItem(at: source)
+        try FileManager.default.copyItem(at: sourceURL, to: source)
+
+        let inputURL: URL
+        if ext == "gif" {
+            inputURL = directory.appendingPathComponent("\(digest).gif.mp4")
+            try await Self.convertGIF(source, to: inputURL)
+        } else {
+            inputURL = source
+        }
+
+        let asset = AVURLAsset(url: inputURL)
+        let square = directory.appendingPathComponent("\(digest).square.mp4")
+        let tall = directory.appendingPathComponent("\(digest).tall.mp4")
+        try await exportManualVideo(asset, to: square, aspectRatio: 1)
+        try await exportManualVideo(asset, to: tall, aspectRatio: 0.75)
+        try? FileManager.default.removeItem(at: source)
+        if inputURL != source { try? FileManager.default.removeItem(at: inputURL) }
+
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: tall))
+        generator.appliesPreferredTrackTransform = true
+        guard let frame = try? await generator.image(at: CMTime(seconds: 0.2, preferredTimescale: 600)).image else {
+            throw ManualAnimatedCoverError.exportFailed
+        }
+        let preview = directory.appendingPathComponent("\(digest).jpg")
+        guard let data = UIImage(cgImage: frame).jpegData(compressionQuality: 0.9) else {
+            throw ManualAnimatedCoverError.exportFailed
+        }
+        try data.write(to: preview, options: .atomic)
+        manualCovers[String(albumId)] = ManualAnimatedCover(squarePath: square.path, tallPath: tall.path, previewPath: preview.path)
+        persistManualCovers()
+        manualArtworkRevision += 1
+    }
+
+    func removeManualArtwork(from albumId: Int64) {
+        guard let removed = manualCovers.removeValue(forKey: String(albumId)) else { return }
+        for path in [removed.squarePath, removed.tallPath, removed.previewPath] { try? FileManager.default.removeItem(atPath: path) }
+        persistManualCovers()
+        manualArtworkRevision += 1
+    }
+
+    private func persistManualCovers() {
+        if let data = try? JSONEncoder().encode(manualCovers) {
+            UserDefaults.standard.set(data, forKey: "sonora.animated-artwork.manual.v1")
+        }
+    }
+
+    private func exportManualVideo(_ asset: AVAsset, to outputURL: URL, aspectRatio: CGFloat) async throws {
+        let duration = try await asset.load(.duration)
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        guard duration.isNumeric, duration.seconds > 0, let track = tracks.first else { throw ManualAnimatedCoverError.exportFailed }
+        let naturalSize = try await track.load(.naturalSize)
+        let temporary = outputURL.deletingPathExtension().appendingPathExtension("partial.mp4")
+        try? FileManager.default.removeItem(at: temporary)
+        guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality),
+              exporter.supportedFileTypes.contains(.mp4) else { throw ManualAnimatedCoverError.exportFailed }
+        exporter.outputURL = temporary
+        exporter.outputFileType = .mp4
+        exporter.shouldOptimizeForNetworkUse = true
+        exporter.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: min(duration.seconds, 20), preferredTimescale: 600))
+        exporter.videoComposition = Self.aspectVideoComposition(asset: asset, renderSize: Self.renderSize(for: aspectRatio, source: naturalSize))
+        let success = await withCheckedContinuation { continuation in
+            exporter.exportAsynchronously { continuation.resume(returning: exporter.status == .completed) }
+        }
+        guard success, FileManager.default.fileExists(atPath: temporary.path) else {
+            try? FileManager.default.removeItem(at: temporary)
+            throw ManualAnimatedCoverError.exportFailed
+        }
+        try? FileManager.default.removeItem(at: outputURL)
+        try FileManager.default.moveItem(at: temporary, to: outputURL)
+    }
+
+    private static func convertGIF(_ sourceURL: URL, to outputURL: URL) async throws {
+        guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
+              let first = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw ManualAnimatedCoverError.cannotReadGIF }
+        let sourceSize = CGSize(width: first.width, height: first.height)
+        let scale = min(1, 1080 / max(sourceSize.width, sourceSize.height))
+        let width = max(2, Int((sourceSize.width * scale / 2).rounded()) * 2)
+        let height = max(2, Int((sourceSize.height * scale / 2).rounded()) * 2)
+        let writer: AVAssetWriter
+        do { writer = try AVAssetWriter(outputURL: outputURL, fileType: .mp4) }
+        catch { throw ManualAnimatedCoverError.cannotWriteVideo }
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264,
+                                                                            AVVideoWidthKey: width, AVVideoHeightKey: height])
+        input.expectsMediaDataInRealTime = false
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
+            kCVPixelBufferCGImageCompatibilityKey as String: true,
+            kCVPixelBufferCGBitmapContextCompatibilityKey as String: true
+        ])
+        guard writer.canAdd(input) else { throw ManualAnimatedCoverError.cannotWriteVideo }
+        writer.add(input)
+        guard writer.startWriting() else { throw ManualAnimatedCoverError.cannotWriteVideo }
+        writer.startSession(atSourceTime: .zero)
+        let count = CGImageSourceGetCount(source)
+        var elapsed = 0.0
+        var appended = 0
+        for index in 0..<count {
+            guard let image = CGImageSourceCreateImageAtIndex(source, index, nil) else { continue }
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+            let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+            let delay = (gif?[kCGImagePropertyGIFUnclampedDelayTime] as? NSNumber)?.doubleValue
+                ?? (gif?[kCGImagePropertyGIFDelayTime] as? NSNumber)?.doubleValue ?? 0.1
+            let frameDuration = min(max(delay, 0.02), 1.0)
+            if elapsed + frameDuration > 20 { break }
+            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            guard let pool = adaptor.pixelBufferPool else { throw ManualAnimatedCoverError.cannotWriteVideo }
+            var optionalBuffer: CVPixelBuffer?
+            guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &optionalBuffer) == kCVReturnSuccess,
+                  let buffer = optionalBuffer else { throw ManualAnimatedCoverError.cannotWriteVideo }
+            CVPixelBufferLockBaseAddress(buffer, [])
+            defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+            let bitmapInfo = CGBitmapInfo.byteOrder32Little.union(CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue))
+            guard let context = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: width, height: height,
+                                          bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: bitmapInfo) else {
+                throw ManualAnimatedCoverError.cannotWriteVideo
+            }
+            context.translateBy(x: 0, y: CGFloat(height)); context.scaleBy(x: 1, y: -1)
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let time = CMTime(seconds: elapsed, preferredTimescale: 600)
+            guard adaptor.append(buffer, withPresentationTime: time) else { throw ManualAnimatedCoverError.cannotWriteVideo }
+            elapsed += frameDuration
+            appended += 1
+        }
+        guard appended > 0 else { throw ManualAnimatedCoverError.cannotReadGIF }
+        input.markAsFinished()
+        let completed = await withCheckedContinuation { continuation in
+            writer.finishWriting { continuation.resume(returning: writer.status == .completed) }
+        }
+        guard completed else { throw ManualAnimatedCoverError.cannotWriteVideo }
     }
 
     /// Returns a poster cropped to the exact dimensions requested by MediaPlayer.

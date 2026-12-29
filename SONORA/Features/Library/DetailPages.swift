@@ -1,6 +1,7 @@
 import PhotosUI
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// The shared top of a collection page: big cover, title, subtitle, facts, Play / Shuffle.
 struct CollectionHeader<Cover: View>: View {
@@ -80,6 +81,8 @@ struct AlbumDetailView: View {
     @Environment(LibraryActions.self) private var actions
     @Environment(AppRouter.self) private var router
     @Environment(AppSettings.self) private var settings
+    @Environment(AnimatedArtworkStore.self) private var animatedArtworkStore
+    @Environment(PlayerController.self) private var player
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var themeScheme
     @State private var songs: [Song] = []
@@ -87,6 +90,10 @@ struct AlbumDetailView: View {
     @State private var selecting = false
     @State private var selected: Set<Int64> = []
     @State private var pendingAlbumDeletion = false
+    @State private var importingAnimatedCover = false
+    @State private var assigningAnimatedCover = false
+    @State private var animatedCoverMessage = ""
+    @State private var showsAnimatedCoverMessage = false
 
     var body: some View {
         let origin = CollectionRef.album(albumId)
@@ -168,6 +175,17 @@ struct AlbumDetailView: View {
                             Button { showsAlbumInfo = true } label: {
                                 Label(L("Info & tags"), systemImage: "info.circle")
                             }
+                            Button { importingAnimatedCover = true } label: {
+                                Label(L("Set animated cover"), systemImage: "film")
+                            }
+                            if animatedArtworkStore.manualArtwork(for: albumId) != nil {
+                                Button(role: .destructive) {
+                                    animatedArtworkStore.removeManualArtwork(from: albumId)
+                                    player.refreshSystemPlayback()
+                                } label: {
+                                    Label(L("Remove animated cover"), systemImage: "film.slash")
+                                }
+                            }
                         }
                         if !songs.isEmpty {
                             Divider()
@@ -202,6 +220,40 @@ struct AlbumDetailView: View {
             if let album = library.album(albumId) {
                 AlbumInfoSheet(album: album, songs: songs)
                     .preferredColorScheme(themeScheme)
+            }
+        }
+        .fileImporter(isPresented: $importingAnimatedCover,
+                      allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie, .gif]) { result in
+            do {
+                let url = try result.get()
+                let hasAccess = url.startAccessingSecurityScopedResource()
+                assigningAnimatedCover = true
+                Task {
+                    defer {
+                        if hasAccess { url.stopAccessingSecurityScopedResource() }
+                        assigningAnimatedCover = false
+                    }
+                    do {
+                        try await animatedArtworkStore.assignManualArtwork(from: url, to: albumId)
+                        player.refreshSystemPlayback()
+                    } catch {
+                        animatedCoverMessage = error.localizedDescription
+                        showsAnimatedCoverMessage = true
+                    }
+                }
+            } catch {
+                animatedCoverMessage = error.localizedDescription
+                showsAnimatedCoverMessage = true
+            }
+        }
+        .alert(L("Animated cover"), isPresented: $showsAnimatedCoverMessage) {
+            Button(L("OK"), role: .cancel) {}
+        } message: { Text(animatedCoverMessage) }
+        .overlay {
+            if assigningAnimatedCover {
+                ProgressView(L("Preparing animated cover…"))
+                    .padding(Spacing.xl)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
             }
         }
         .task(id: "\(albumId)-\(library.contentRevision)") { songs = (try? library.database.songsOfAlbum(albumId)) ?? [] }
@@ -251,7 +303,7 @@ private struct AlbumHeroHeader: View {
         VStack(spacing: 0) {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
-                .overlay { AlbumArtworkView(albumId: album.id, maxPixels: 1200) }
+                .overlay { AlbumArtworkView(albumId: album.id, maxPixels: 1200, animateCustomCover: true) }
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .frame(maxWidth: 256)
                 .shadow(color: .black.opacity(0.34), radius: 18, y: 10)

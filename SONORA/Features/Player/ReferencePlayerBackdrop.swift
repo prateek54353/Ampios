@@ -220,9 +220,14 @@ struct ReferencePlayerBackdrop: View {
             previousCover = newPrevious
             neighbourOwner = frame.id
         }
-        .task(id: "\(animatedArtworkEnabled)|\(song?.artist ?? "")|\(song?.album ?? "")") {
+        .task(id: "\(animatedArtworkEnabled)|\(song?.artist ?? "")|\(song?.album ?? "")|\(animatedArtworkStore?.manualArtworkRevision ?? 0)") {
             animatedArtwork = nil
-            guard animatedArtworkEnabled, let song, let store = animatedArtworkStore else { return }
+            guard let song, let store = animatedArtworkStore else { return }
+            if let custom = store.manualArtwork(for: song.albumId) {
+                animatedArtwork = custom
+                return
+            }
+            guard animatedArtworkEnabled else { return }
             let result = await store.artwork(for: song)
             guard !Task.isCancelled else { return }
             animatedArtwork = result

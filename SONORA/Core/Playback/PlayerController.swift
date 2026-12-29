@@ -1268,6 +1268,12 @@ final class PlayerController {
 
     func refreshSystemPlayback() {
         guard restoreFinished else { return }
+        animatedArtworkTask?.cancel()
+        animatedArtworkTask = nil
+        animatedArtworkSongId = nil
+        animatedArtwork = nil
+        animatedSquareVideoURL = nil
+        animatedTallVideoURL = nil
         nowPlayingUpdate?.cancel()
         nowPlayingUpdate = nil
         publishNowPlaying(forceWidgetReload: true)
@@ -1371,6 +1377,13 @@ final class PlayerController {
     }
 
     private func updateAnimatedArtwork(for song: Song) {
+        if let custom = animatedArtworkStore?.manualArtwork(for: song.albumId) {
+            animatedArtworkSongId = song.id
+            animatedArtwork = custom
+            animatedSquareVideoURL = custom.squareStreamURL
+            animatedTallVideoURL = custom.tallStreamURL
+            return
+        }
         guard UserDefaults.standard.bool(forKey: "player.animatedArtworkEnabled") else {
             animatedArtworkTask?.cancel()
             animatedArtworkTask = nil
@@ -1395,13 +1408,17 @@ final class PlayerController {
             // request handler can return immediately when the user expands the Lock Screen.
             let squareVideo: URL?
             if let result, let streamURL = result.squareStreamURL {
-                squareVideo = await store.localVideoFile(for: streamURL, artworkID: result.id + "|square", aspectRatio: 1)
+                squareVideo = streamURL.isFileURL
+                    ? streamURL
+                    : await store.localVideoFile(for: streamURL, artworkID: result.id + "|square", aspectRatio: 1)
             } else {
                 squareVideo = nil
             }
             let tallVideo: URL?
             if let result, let streamURL = result.tallStreamURL {
-                tallVideo = await store.localVideoFile(for: streamURL, artworkID: result.id + "|tall", aspectRatio: 0.75)
+                tallVideo = streamURL.isFileURL
+                    ? streamURL
+                    : await store.localVideoFile(for: streamURL, artworkID: result.id + "|tall", aspectRatio: 0.75)
             } else {
                 tallVideo = nil
             }

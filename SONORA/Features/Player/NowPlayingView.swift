@@ -1271,9 +1271,14 @@ struct ExpandedLyrics: View {
             guard !Task.isCancelled else { return }
             artworkPalette.set(next, for: url, revision: revision)
         }
-        .task(id: "\(state.currentSong?.id ?? 0)|\(animatedArtworkEnabled)") {
+        .task(id: "\(state.currentSong?.id ?? 0)|\(animatedArtworkEnabled)|\(animatedArtworkStore.manualArtworkRevision)") {
             animatedArtwork = nil
-            guard animatedArtworkEnabled, let song = liveSong else { return }
+            guard let song = liveSong else { return }
+            if let custom = animatedArtworkStore.manualArtwork(for: song.albumId) {
+                animatedArtwork = custom
+                return
+            }
+            guard animatedArtworkEnabled else { return }
             let result = await animatedArtworkStore.artwork(for: song)
             guard !Task.isCancelled else { return }
             animatedArtwork = result
