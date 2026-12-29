@@ -5,9 +5,9 @@ private enum EqualizerPanel: String, CaseIterable, Hashable {
     case equalizer, tone, limit
     var title: String {
         switch self {
-        case .equalizer: L("EQ")
-        case .tone: L("Tone")
-        case .limit: L("Limit")
+        case .equalizer: "EQ"
+        case .tone: "Tone"
+        case .limit: "Limit"
         }
     }
     var symbol: String {
@@ -23,9 +23,9 @@ private enum PresetSourceFilter: String, CaseIterable, Hashable {
     case all, user, builtIn
     var title: String {
         switch self {
-        case .all: L("All")
-        case .user: L("User")
-        case .builtIn: L("Built-in")
+        case .all: "All"
+        case .user: "User"
+        case .builtIn: "Built-in"
         }
     }
 }
@@ -34,9 +34,9 @@ private enum PresetModeFilter: String, CaseIterable, Hashable {
     case all, graphic, parametric
     var title: String {
         switch self {
-        case .all: L("All")
-        case .graphic: L("Graphic")
-        case .parametric: L("Parametric")
+        case .all: "All"
+        case .graphic: "Graphic"
+        case .parametric: "Parametric"
         }
     }
 }
@@ -326,7 +326,7 @@ struct EqualizerView: View {
         HStack(spacing: Spacing.sm) {
             ForEach(EqualizerPanel.allCases, id: \.self) { item in
                 Button { panel = item } label: {
-                    Label(item.title, systemImage: item.symbol)
+                    Label(L(item.title), systemImage: item.symbol)
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .foregroundStyle(panel == item ? palette.onPrimary : palette.onSurfaceVariant)
@@ -350,10 +350,10 @@ struct EqualizerView: View {
             List {
                 Section {
                     Picker(L("Source"), selection: $presetSource) {
-                        ForEach(PresetSourceFilter.allCases, id: \.self) { Text($0.title).tag($0) }
+                        ForEach(PresetSourceFilter.allCases, id: \.self) { Text(L($0.title)).tag($0) }
                     }.pickerStyle(.segmented)
                     Picker(L("EQ mode"), selection: $presetMode) {
-                        ForEach(PresetModeFilter.allCases, id: \.self) { Text($0.title).tag($0) }
+                        ForEach(PresetModeFilter.allCases, id: \.self) { Text(L($0.title)).tag($0) }
                     }.pickerStyle(.segmented)
                 }
                 Section {
