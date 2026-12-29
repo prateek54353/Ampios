@@ -1309,6 +1309,7 @@ private struct VisualizerSettingsView: View {
 
 private struct LibrarySettingsView: View {
     @Environment(LibraryStore.self) private var library
+    @Environment(AppSettings.self) private var settings
     @Environment(AppRouter.self) private var router
     @Environment(\.colorScheme) private var themeScheme
     @State private var customizing = false
@@ -1352,6 +1353,22 @@ private struct LibrarySettingsView: View {
                     .padding([.horizontal, .bottom], Spacing.lg)
             }
             SettingsGroup(L("Scan")) {
+                Toggle(isOn: Binding(
+                    get: { settings.excludeVideoFiles },
+                    set: { value in
+                        settings.excludeVideoFiles = value
+                        library.setExcludeVideoFiles(value)
+                    }
+                )) {
+                    HStack(spacing: Spacing.lg) {
+                        SettingsIcon(symbol: "video.slash")
+                        VStack(alignment: .leading, spacing: Spacing.xs) {
+                            Text(L("Exclude video files")).font(.headline)
+                            Text(L("Keep video and animated files out of the music library")).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(Spacing.lg)
                 Button { library.scan(force: true) } label: {
                     HStack(spacing: Spacing.lg) {
                         SettingsIcon(symbol: "arrow.clockwise")

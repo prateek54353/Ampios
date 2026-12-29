@@ -288,25 +288,35 @@ struct NowPlayingView: View {
     @ViewBuilder
     private func animatedArtworkSurface(width: CGFloat, height: CGFloat) -> some View {
         if animatedArtworkEnabled, let url = animatedArtwork?.tallStreamURL {
-            AnimatedArtworkVideoView(
-                url: url,
-                isPlaying: player.state.isPlaying && scenePhase == .active && !reduceMotion
+            // Keep the moving cover in the original upper artwork slot. The player itself
+            // ignores the safe area, so this begins above the status-bar content and ends
+            // immediately before the title/metadata section instead of covering the controls.
+            let artworkHeight = PlayerArtworkComposition.artworkHeight(
+                in: CGSize(width: width, height: height)
             )
-            .frame(width: width, height: height)
-            .clipped()
-            .ignoresSafeArea()
-            .overlay {
-                LinearGradient(
-                    stops: [
-                        .init(color: .black.opacity(0.08), location: 0),
-                        .init(color: .clear, location: 0.34),
-                        .init(color: .black.opacity(0.34), location: 0.78),
-                        .init(color: .black.opacity(0.64), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
+
+            ZStack(alignment: .top) {
+                AnimatedArtworkVideoView(
+                    url: url,
+                    isPlaying: player.state.isPlaying && scenePhase == .active && !reduceMotion
                 )
+                .frame(width: width, height: artworkHeight)
+                .clipped()
+                .overlay {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black.opacity(0.08), location: 0),
+                            .init(color: .clear, location: 0.34),
+                            .init(color: .black.opacity(0.34), location: 0.78),
+                            .init(color: .black.opacity(0.64), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
             }
+            .frame(width: width, height: height, alignment: .top)
+            .clipped()
             .accessibilityHidden(true)
         }
     }
@@ -396,10 +406,12 @@ struct NowPlayingView: View {
                 .padding(.bottom, navigationBottomInset + 8)
         }
         .foregroundStyle(playerInk)
-        .frame(width: width, height: height)
-        .background(.ultraThinMaterial)
+        // Keep the lyrics card in the lower half, leaving the moving artwork and
+        // title area visible above it. Do not blur the artwork behind this panel.
+        .frame(width: width, height: height * 0.48)
+        .background(Color.clear)
         .clipShape(RoundedRectangle(cornerRadius: PlayerLayoutMetrics.lyricsCardCornerRadius, style: .continuous))
-        .padding(.top, 8)
+        .position(x: width / 2, y: height * 0.76)
         .contentShape(Rectangle())
     }
 

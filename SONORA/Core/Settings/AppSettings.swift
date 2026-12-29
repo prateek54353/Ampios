@@ -41,6 +41,8 @@ final class AppSettings {
         var lyricsTranslationLanguage: AppLanguage = .system
         var musicHapticsEnabled = true
         var hideStatusBar = false
+        /// Keep video containers out of the audio library while retaining audio-only containers.
+        var excludeVideoFiles = true
 
         init() {}
 
@@ -71,6 +73,7 @@ final class AppSettings {
             lyricsTranslationLanguage = (try? c.decodeIfPresent(AppLanguage.self, forKey: .lyricsTranslationLanguage)) ?? .system
             musicHapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicHapticsEnabled) ?? true
             hideStatusBar = try c.decodeIfPresent(Bool.self, forKey: .hideStatusBar) ?? false
+            excludeVideoFiles = try c.decodeIfPresent(Bool.self, forKey: .excludeVideoFiles) ?? true
         }
     }
 
@@ -253,6 +256,11 @@ final class AppSettings {
     var hideStatusBar: Bool {
         get { stored.hideStatusBar }
         set { update { $0.hideStatusBar = newValue } }
+    }
+
+    var excludeVideoFiles: Bool {
+        get { stored.excludeVideoFiles }
+        set { update { $0.excludeVideoFiles = newValue } }
     }
 
     private func update(_ change: (inout Stored) -> Void) {

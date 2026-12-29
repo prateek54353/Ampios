@@ -11,7 +11,7 @@ struct LyricsPanel: View {
     /// button, smaller lines, on the artwork-coloured card. Nil: the full-screen lyrics, with the
     /// source and the lyrics options, drawn on whatever is behind.
     var onExpand: (() -> Void)?
-    /// Editorial full-screen layout with large typography, smooth active-line highlight, and soft depth blur.
+    /// Optional expanded layout supplied by the existing player route.
     var immersive = false
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
@@ -78,7 +78,7 @@ extension EnvironmentValues {
         set { self[LyricsCompactKey.self] = newValue }
     }
 
-    /// Editorial full-screen lyrics mode with large white-lit active line and soft depth-of-field blur.
+    /// Optional expanded lyrics mode supplied by the existing player route.
     var lyricsImmersive: Bool {
         get { self[LyricsImmersiveKey.self] }
         set { self[LyricsImmersiveKey.self] = newValue }
@@ -328,9 +328,15 @@ private struct LyricsPanelContent: View {
     }
 
     private func cardHeader(_ lyrics: SongLyrics?, _ onExpand: @escaping () -> Void) -> some View {
-        let plain = if case .plain? = lyrics?.parsed { true } else { false }
+        let label: String = {
+            guard let parsed = lyrics?.parsed else { return "Lyrics" }
+            switch parsed {
+            case .plain: return "Lyrics · not synced"
+            case .synced(let lines): return syncLabel(lines)
+            }
+        }()
         return HStack {
-            Text(plain ? "Lyrics · not synced" : "Lyrics").font(.subheadline.weight(.semibold)).foregroundStyle(palette.onSurface)
+            Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(palette.onSurface)
             Spacer()
             Button(action: onExpand) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 15, weight: .semibold))
@@ -348,25 +354,22 @@ private struct LyricsPanelContent: View {
 
     /// No lyrics text (yet) in the card: what the lookup is doing, never invented lyrics.
     private func lookupLine(_ lookup: LyricsLookup, _ onExpand: @escaping () -> Void) -> some View {
-        let info = statusText(lookup)
+        let text = switch lookup {
+        case .idle: "Lyrics unavailable"
+        case .searching: "Looking for lyrics…"
+        case .notFound: "No synced lyrics found · search online"
+        case .instrumental: "Instrumental"
+        case .offline: "Offline · synced lyrics couldn’t be checked"
+        case .rateLimited, .failed: "No alternate lyrics available · search online"
+        case .switching: "Checking another lyrics source…"
+        case .usingFallback: "Lyrics unavailable · search online"
+        }
         return Button(action: onExpand) {
-            VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: lookup.isSearching ? "waveform" : "text.quote")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(palette.primary)
-                Text(info.0)
-                    .font(.headline)
-                    .foregroundStyle(palette.onSurface)
-                Text(lookup.isSearching ? "Lyrics will appear here when they are ready." : "Tap to open lyrics tools and search for another version.")
-                    .font(.subheadline)
-                    .foregroundStyle(palette.onSurfaceVariant)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(Spacing.lg)
-            .background(palette.surfaceVariant.opacity(0.42), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .padding(.horizontal, Spacing.lg)
-            .padding(.vertical, Spacing.md)
-            .contentShape(Rectangle())
+            Text(text).font(.headline).foregroundStyle(palette.onSurfaceVariant)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.horizontal, Spacing.lg)
+                .padding(.vertical, Spacing.md)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -383,10 +386,26 @@ private struct LyricsPanelContent: View {
     private func origin(_ lyrics: SongLyrics?) -> String {
         guard let lyrics, lyrics.text != nil else { return "Lyrics" }
         switch lyrics.origin {
-        case .file: return lyrics.parsed.map { if case .plain = $0 { "Lyrics · not synced" } else { "Lyrics · embedded" } } ?? "Lyrics"
+        case .file:
+            guard let parsed = lyrics.parsed else { return "Lyrics · embedded" }
+            switch parsed {
+            case .plain: return "Lyrics · not synced"
+            case .synced(let lines): return syncLabel(lines)
+            }
         case .online, .onlineSaved:
             return "From \(lyrics.provider ?? "online") · \(lyrics.timing?.label ?? "")" + (store.currentIsDownloaded ? " · downloaded" : (lyrics.origin == .onlineSaved ? " · cached" : ""))
         }
+    }
+
+    private func syncLabel(_ lines: [LyricLine]) -> String {
+        let timed = lines.filter { line in
+            guard let words = line.words, !words.isEmpty else { return false }
+            return words.allSatisfy { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                && zip(words, words.dropFirst()).allSatisfy { $0.timeMs < $1.timeMs }
+        }.count
+        if timed == 0 { return "Lyrics · line synced" }
+        if timed == lines.count { return "Lyrics · word synced" }
+        return "Lyrics · partially word synced"
     }
 
     private func plain(_ lines: [String], translations: [Int: String] = [:]) -> some View {
@@ -418,24 +437,9 @@ private struct LyricsPanelContent: View {
         let info = statusText(lookup)
         return VStack(spacing: Spacing.md) {
             Spacer()
-            ZStack {
-                Circle()
-                    .fill(immersive ? Color.white.opacity(0.12) : palette.surfaceVariant)
-                    .frame(width: 64, height: 64)
-                if lookup.isSearching {
-                    ProgressView().tint(immersive ? .white : palette.primary)
-                } else {
-                    Image(systemName: statusIcon(lookup))
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(immersive ? .white : palette.primary)
-                }
-            }
-            Text(info.0).font(.headline)
-                .foregroundStyle(immersive ? Color.white.opacity(0.92) : palette.onSurface)
-                .multilineTextAlignment(.center)
-            Text(info.1 ? "Try again or search for a different lyrics source." : "Lyrics are shown here when they are available.")
-                .font(.subheadline)
-                .foregroundStyle(immersive ? Color.white.opacity(0.68) : palette.onSurfaceVariant)
+            if lookup.isSearching { ProgressView().tint(immersive ? .white : nil) }
+            Text(info.0).font(.body)
+                .foregroundStyle(immersive ? Color.white.opacity(0.76) : palette.onSurfaceVariant)
                 .multilineTextAlignment(.center)
             if !lookup.isSearching {
                 HStack(spacing: Spacing.sm) {
@@ -467,17 +471,6 @@ private struct LyricsPanelContent: View {
         case .switching: return ("Looking for lyrics from another source…", false)
         case .usingFallback: return ("No alternate lyrics could be loaded.", true)
         case .idle: return ("No synced lyrics available. Search online for other versions.", false)
-        }
-    }
-
-    private func statusIcon(_ lookup: LyricsLookup) -> String {
-        switch lookup {
-        case .notFound: return "text.magnifyingglass"
-        case .instrumental: return "music.note"
-        case .offline: return "wifi.slash"
-        case .rateLimited, .failed, .usingFallback: return "exclamationmark.triangle"
-        case .switching: return "arrow.triangle.2.circlepath"
-        case .idle, .searching: return "text.quote"
         }
     }
 
@@ -595,15 +588,12 @@ struct SyncedLyricsView: View {
     var translations: [Int: String] = [:]
     @Environment(PlayerController.self) private var player
     @Environment(\.palette) private var palette
-    @Environment(\.lyricsColors) private var colors
     @Environment(\.lyricsCompact) private var compact
     @Environment(\.lyricsImmersive) private var immersive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.playerInMotion) private var playerInMotion
-    @Environment(\.visualWorkBudget) private var budget
     @State private var visible = true
-    @State private var followsPlayback = true
 
     var body: some View {
         // The list only needs to reconsider its active line at 30 Hz. Each word renderer owns
@@ -646,41 +636,14 @@ struct SyncedLyricsView: View {
                         Rectangle()
                     }
                 }
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 8)
-                        .onChanged { _ in followsPlayback = false }
-                )
                 .onChange(of: currentLine) { _, line in
                     // Keep the scroll transition in step with the lyric emphasis. A slightly
                     // longer ease avoids the abrupt stop/start feel when lines are close together.
-                    guard followsPlayback else { return }
                     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) {
                         proxy.scrollTo(max(line, 0), anchor: anchor)
                     }
                 }
                 .onAppear { proxy.scrollTo(max(currentLine, 0), anchor: anchor) }
-                .overlay(alignment: .bottom) {
-                    if !followsPlayback && currentLine >= 0 {
-                        Button {
-                            followsPlayback = true
-                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
-                                proxy.scrollTo(currentLine, anchor: anchor)
-                            }
-                        } label: {
-                            Label("Follow playback", systemImage: "dot.radiowaves.left.and.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(immersive ? .white : palette.onSurface)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                                .background(immersive ? Color.black.opacity(0.42) : palette.surface, in: Capsule())
-                                .overlay(Capsule().stroke(immersive ? Color.white.opacity(0.18) : palette.outline.opacity(0.4), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
-                        .padding(.bottom, compact ? 18 : 28)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-                }
             }
         }
         .onAppear { visible = true }
@@ -706,17 +669,13 @@ struct SyncedLyricsView: View {
         let font = UIFontMetrics(forTextStyle: compact ? .headline : .title2)
             .scaledFont(for: UIFont.systemFont(ofSize: fontSize, weight: fontWeight))
         let completedColor = UIColor(immersive ? Color.white.opacity(0.92) : palette.onSurface)
-        // Use a neutral high-luminance active word instead of the artwork accent, which can
-        // become dark on a bright cover. Keep the full active line equally readable.
-        let activeColor = UIColor(immersive ? .white : palette.onSurface)
-        // A word-timed line is still the active lyric before its first word
-        // starts and between timed segments. Keep its pending text readable;
-        // the completed/active overlays then add the stronger karaoke emphasis.
-        let pendingColor: UIColor = {
-            // Keep the full active word-synced line as bright as the line-synced renderer.
-            if immersive { return UIColor(Color.white.opacity(0.88)) }
-            return UIColor(palette.onSurface.opacity(0.86))
-        }()
+        // Word timing needs three deliberately different states. Pending words are muted,
+        // completed words are readable, and the currently sung word uses the palette accent.
+        // This keeps enhanced-LRC visibly different from ordinary line-synced lyrics.
+        let activeColor = UIColor(immersive ? .white : palette.primary)
+        let pendingColor: UIColor = immersive
+            ? UIColor(Color.white.opacity(0.42))
+            : UIColor(palette.onSurfaceVariant.opacity(0.58))
         let inactiveColor: Color = {
             if immersive {
                 let opacity: Double
@@ -737,13 +696,7 @@ struct SyncedLyricsView: View {
             }
             return isCurrent ? palette.primary : palette.onSurfaceVariant.opacity(compact ? 0.8 : max(0.85 - Double(distance) * 0.14, 0.35))
         }()
-        let lineBlur: CGFloat = {
-            guard immersive, !isCurrent, !reduceMotion, budget.allowsDecorativeMotion else { return 0 }
-            if distance == 1 { return 0.4 }
-            if distance == 2 { return 1.0 }
-            return 1.8
-        }()
-        let lyricContent = VStack(alignment: vocalistAlignment, spacing: compact ? 2 : 5) {
+        return VStack(alignment: vocalistAlignment, spacing: compact ? 2 : 5) {
             if wordTimed, let words = bracketed.words {
                 SyncedLyricWordText(
                     text: text,
@@ -784,24 +737,8 @@ struct SyncedLyricsView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: vocalistFrameAlignment)
-
-        return lyricContent
-            .padding(.horizontal, isCurrent && immersive ? 16 : 0)
-            .padding(.vertical, isCurrent && immersive ? 13 : 0)
-            .background {
-                if isCurrent && immersive {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(colors?.activeLineFill ?? palette.surface.opacity(0.56))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .stroke(colors?.activeLineStroke ?? palette.primary.opacity(0.55), lineWidth: 1)
-                        }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: vocalistFrameAlignment)
-            .blur(radius: lineBlur)
-            .scaleEffect(isCurrent || compact || immersive ? 1 : 0.96, anchor: line.vocalist == 2 ? .trailing : .leading)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: isCurrent)
+        .scaleEffect(isCurrent || compact || immersive ? 1 : 0.96, anchor: line.vocalist == 2 ? .trailing : .leading)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: isCurrent)
     }
 }
 
@@ -886,19 +823,26 @@ private struct SyncedLyricWordText: View {
                 return start + 650
             }()
             let color: UIColor
+            let active: Bool
             if positionMs >= end {
                 color = completedColor
+                active = false
             } else if positionMs >= start {
-                // Reveal each sung word from the pending line tint into full white. Completed
-                // words keep nearly all of their luminance, so the line never goes muddy.
+                // Interpolate through the word interval so long words do not appear frozen.
                 let duration = max(end - start, 1)
                 let progress = min(max(Double(positionMs - start) / Double(duration), 0), 1)
                 let eased = 1 - pow(1 - progress, 2)
                 color = Self.blend(pendingColor, activeColor, amount: eased)
+                active = true
             } else {
                 color = pendingColor
+                active = false
             }
-            result = result + Text(word.text).foregroundColor(Color(uiColor: color))
+            let segment = Text(word.text)
+                .foregroundColor(Color(uiColor: color))
+                .fontWeight(active ? .bold : .regular)
+                .underline(active, color: Color(uiColor: activeColor))
+            result = result + segment
         }
         return result
     }

@@ -42,8 +42,8 @@ final class AppServices {
             databaseOpenError = error.localizedDescription
             LifecycleLog.record("library open failed: \(error)")
         }
-        library = LibraryStore(database: database)
         settings = AppSettings()
+        library = LibraryStore(database: database, excludeVideoFiles: settings.excludeVideoFiles)
         transitions = TransitionSettingsStore()
         animatedArtwork = AnimatedArtworkStore()
         lastFM = LastFMScrobbler()

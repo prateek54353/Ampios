@@ -37,13 +37,16 @@ struct ScannedSong: Equatable {
 /// scan leaves the previous library intact.
 final class LibraryScanner: @unchecked Sendable {
     static let audioExtensions: Set<String> = ["mp3", "m4a", "m4b", "aac", "alac", "mp4", "flac", "wav", "wave", "aif", "aiff", "aifc", "caf", "ogg", "oga", "opus"]
+    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "avi", "mkv", "webm", "wmv", "flv", "3gp"]
 
     private let database: LibraryDatabase
     private let folder: URL
+    private let excludeVideoFiles: Bool
 
-    init(database: LibraryDatabase, folder: URL = LibraryPaths.musicFolder) {
+    init(database: LibraryDatabase, folder: URL = LibraryPaths.musicFolder, excludeVideoFiles: Bool = true) {
         self.database = database
         self.folder = folder
+        self.excludeVideoFiles = excludeVideoFiles
     }
 
     /// Legacy identity for migration/reference probes. New files receive path-independent IDs.
@@ -52,7 +55,7 @@ final class LibraryScanner: @unchecked Sendable {
     }
 
     func scan(forceRewrite: Bool = false, progress: (ScanProgress) -> Void = { _ in }) throws -> WriteSummary {
-        let files = try Self.audioFiles(in: folder)
+        let files = try Self.audioFiles(in: folder, excludeVideoFiles: excludeVideoFiles)
         progress(ScanProgress(scanned: 0, total: files.count))
         let stored = try storedSongs()
         let byPath = Dictionary(stored.values.map { ($0.song.path, $0) }, uniquingKeysWith: { a, _ in a })
@@ -136,7 +139,7 @@ final class LibraryScanner: @unchecked Sendable {
             progress(ScanProgress(scanned: files.count, total: files.count, isComplete: true))
             return WriteSummary(upserted: 0, removed: 0, albums: 0)
         }
-        let latestFiles = try Self.audioFiles(in: folder)
+        let latestFiles = try Self.audioFiles(in: folder, excludeVideoFiles: excludeVideoFiles)
         var needsFollowUpScan = false
         if latestFiles != files {
             let latestByPath = Dictionary(latestFiles.map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
@@ -192,7 +195,7 @@ final class LibraryScanner: @unchecked Sendable {
 
     }
 
-    static func audioFiles(in folder: URL) throws -> [FoundFile] {
+    static func audioFiles(in folder: URL, excludeVideoFiles: Bool = true) throws -> [FoundFile] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey, .isDirectoryKey, .fileSizeKey, .contentModificationDateKey]
         guard try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { throw ScanError.inaccessibleFolder }
         var enumerationError: Error?
@@ -206,12 +209,21 @@ final class LibraryScanner: @unchecked Sendable {
             let values = try url.resourceValues(forKeys: Set(keys))
             if values.isSymbolicLink == true { enumerator.skipDescendants(); continue }
             guard audioExtensions.contains(url.pathExtension.lowercased()), values.isRegularFile == true else { continue }
+            if excludeVideoFiles && isVideoFile(url) { continue }
             guard let size = values.fileSize, let modified = values.contentModificationDate,
                   let path = LibraryPaths.relativePath(of: url, in: folder) else { throw ScanError.unreadableFile(url.lastPathComponent) }
             found.append(FoundFile(url: url, path: path, size: Int64(size), modified: Int64(modified.timeIntervalSince1970 * 1000)))
         }
         if let enumerationError { throw enumerationError }
         return found.sorted { $0.path < $1.path }
+    }
+
+    /// Video containers may also hold audio-only files, so extension filtering alone would hide
+    /// valid music. Exclude only containers with an actual video track; GIFs are never audio.
+    static func isVideoFile(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        guard videoExtensions.contains(ext) else { return ext == "gif" }
+        return !AVURLAsset(url: url).tracks(withMediaType: .video).isEmpty
     }
 
     /// Bounded O(1) content digest: hashes exact byte length plus up to three 64 KB windows

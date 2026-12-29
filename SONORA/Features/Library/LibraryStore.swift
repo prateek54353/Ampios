@@ -29,6 +29,7 @@ final class LibraryStore {
     var isShowingError = false
     private(set) var importProgress: ScanProgress?
     private(set) var importSummary: String?
+    private var excludeVideoFiles: Bool
 
     let database: LibraryDatabase
     struct CachedAllSongs: Sendable {
@@ -94,7 +95,7 @@ final class LibraryStore {
     /// Starts kernel-level folder monitoring so files added via Files, AirDrop, or Finder appear live.
     func startWatchingMusicFolder() {
         if folderWatcher == nil {
-            folderWatcher = MusicFolderWatcher { [weak self] in
+            folderWatcher = MusicFolderWatcher(excludeVideoFiles: excludeVideoFiles) { [weak self] in
                 Task { @MainActor [weak self] in
                     self?.scan()
                 }
@@ -107,6 +108,14 @@ final class LibraryStore {
         folderWatcher?.stop()
     }
 
+    func setExcludeVideoFiles(_ enabled: Bool) {
+        guard excludeVideoFiles != enabled else { return }
+        excludeVideoFiles = enabled
+        folderWatcher?.stop()
+        folderWatcher = nil
+        scan(force: true)
+    }
+
     /// Uses each track's own artwork URL so library rows always match MiniPlayer and Now Playing.
     func listThumbnailURL(for song: Song) -> URL {
         song.url
@@ -116,8 +125,9 @@ final class LibraryStore {
         song.url
     }
 
-    init(database: LibraryDatabase) {
+    init(database: LibraryDatabase, excludeVideoFiles: Bool = true) {
         self.database = database
+        self.excludeVideoFiles = excludeVideoFiles
         reload()
         observer = NotificationCenter.default.addObserver(forName: SQLiteDatabase.didChange, object: database.db, queue: .main) { [weak self] note in
             guard SQLiteDatabase.affects(note, tables: Self.allWatchedTables) else { return }
@@ -403,7 +413,7 @@ final class LibraryStore {
             return
         }
         scanProgress = ScanProgress()
-        let scanner = LibraryScanner(database: database)
+        let scanner = LibraryScanner(database: database, excludeVideoFiles: excludeVideoFiles)
         let store = self
         Task.detached(priority: .userInitiated) {
             var didChange = force

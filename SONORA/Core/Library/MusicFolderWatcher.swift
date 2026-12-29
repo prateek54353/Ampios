@@ -10,6 +10,7 @@ final class MusicFolderWatcher: @unchecked Sendable {
     private static let maxSettleChecks = 3
 
     private let folder: URL
+    private let excludeVideoFiles: Bool
     private let onChange: @Sendable () -> Void
     private let queue = DispatchQueue(label: "amp.music.folder.watcher", qos: .utility)
 
@@ -20,8 +21,9 @@ final class MusicFolderWatcher: @unchecked Sendable {
     private var lastRecentFileSnapshot: [String: (size: Int, modified: Date)] = [:]
     private var isRunning = false
 
-    init(folder: URL = LibraryPaths.musicFolder, onChange: @escaping @Sendable () -> Void) {
+    init(folder: URL = LibraryPaths.musicFolder, excludeVideoFiles: Bool = true, onChange: @escaping @Sendable () -> Void) {
         self.folder = folder
+        self.excludeVideoFiles = excludeVideoFiles
         self.onChange = onChange
     }
 
@@ -127,6 +129,7 @@ final class MusicFolderWatcher: @unchecked Sendable {
         var snapshot: [String: (size: Int, modified: Date)] = [:]
         var hasZeroByte = false
         for case let url as URL in enumerator where LibraryScanner.audioExtensions.contains(url.pathExtension.lowercased()) {
+            if excludeVideoFiles && LibraryScanner.isVideoFile(url) { continue }
             guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
             let size = values.fileSize ?? 0
             if size == 0 { hasZeroByte = true }
