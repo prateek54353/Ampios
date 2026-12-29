@@ -348,22 +348,25 @@ private struct LyricsPanelContent: View {
 
     /// No lyrics text (yet) in the card: what the lookup is doing, never invented lyrics.
     private func lookupLine(_ lookup: LyricsLookup, _ onExpand: @escaping () -> Void) -> some View {
-        let text = switch lookup {
-        case .idle: "Lyrics unavailable"
-        case .searching: "Looking for lyrics…"
-        case .notFound: "No synced lyrics found · search online"
-        case .instrumental: "Instrumental"
-        case .offline: "Offline · synced lyrics couldn’t be checked"
-        case .rateLimited, .failed: "No alternate lyrics available · search online"
-        case .switching: "Checking another lyrics source…"
-        case .usingFallback: "Lyrics unavailable · search online"
-        }
+        let info = statusText(lookup)
         return Button(action: onExpand) {
-            Text(text).font(.headline).foregroundStyle(palette.onSurfaceVariant)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.horizontal, Spacing.lg)
-                .padding(.vertical, Spacing.md)
-                .contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: lookup.isSearching ? "waveform" : "text.quote")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(palette.primary)
+                Text(info.0)
+                    .font(.headline)
+                    .foregroundStyle(palette.onSurface)
+                Text(lookup.isSearching ? "Lyrics will appear here when they are ready." : "Tap to open lyrics tools and search for another version.")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.onSurfaceVariant)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(Spacing.lg)
+            .background(palette.surfaceVariant.opacity(0.42), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, Spacing.md)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -415,9 +418,24 @@ private struct LyricsPanelContent: View {
         let info = statusText(lookup)
         return VStack(spacing: Spacing.md) {
             Spacer()
-            if lookup.isSearching { ProgressView().tint(immersive ? .white : nil) }
-            Text(info.0).font(.body)
-                .foregroundStyle(immersive ? Color.white.opacity(0.76) : palette.onSurfaceVariant)
+            ZStack {
+                Circle()
+                    .fill(immersive ? Color.white.opacity(0.12) : palette.surfaceVariant)
+                    .frame(width: 64, height: 64)
+                if lookup.isSearching {
+                    ProgressView().tint(immersive ? .white : palette.primary)
+                } else {
+                    Image(systemName: statusIcon(lookup))
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(immersive ? .white : palette.primary)
+                }
+            }
+            Text(info.0).font(.headline)
+                .foregroundStyle(immersive ? Color.white.opacity(0.92) : palette.onSurface)
+                .multilineTextAlignment(.center)
+            Text(info.1 ? "Try again or search for a different lyrics source." : "Lyrics are shown here when they are available.")
+                .font(.subheadline)
+                .foregroundStyle(immersive ? Color.white.opacity(0.68) : palette.onSurfaceVariant)
                 .multilineTextAlignment(.center)
             if !lookup.isSearching {
                 HStack(spacing: Spacing.sm) {
@@ -449,6 +467,17 @@ private struct LyricsPanelContent: View {
         case .switching: return ("Looking for lyrics from another source…", false)
         case .usingFallback: return ("No alternate lyrics could be loaded.", true)
         case .idle: return ("No synced lyrics available. Search online for other versions.", false)
+        }
+    }
+
+    private func statusIcon(_ lookup: LyricsLookup) -> String {
+        switch lookup {
+        case .notFound: return "text.magnifyingglass"
+        case .instrumental: return "music.note"
+        case .offline: return "wifi.slash"
+        case .rateLimited, .failed, .usingFallback: return "exclamationmark.triangle"
+        case .switching: return "arrow.triangle.2.circlepath"
+        case .idle, .searching: return "text.quote"
         }
     }
 
@@ -566,6 +595,7 @@ struct SyncedLyricsView: View {
     var translations: [Int: String] = [:]
     @Environment(PlayerController.self) private var player
     @Environment(\.palette) private var palette
+    @Environment(\.lyricsColors) private var colors
     @Environment(\.lyricsCompact) private var compact
     @Environment(\.lyricsImmersive) private var immersive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -573,6 +603,7 @@ struct SyncedLyricsView: View {
     @Environment(\.playerInMotion) private var playerInMotion
     @Environment(\.visualWorkBudget) private var budget
     @State private var visible = true
+    @State private var followsPlayback = true
 
     var body: some View {
         // The list only needs to reconsider its active line at 30 Hz. Each word renderer owns
@@ -615,14 +646,41 @@ struct SyncedLyricsView: View {
                         Rectangle()
                     }
                 }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 8)
+                        .onChanged { _ in followsPlayback = false }
+                )
                 .onChange(of: currentLine) { _, line in
                     // Keep the scroll transition in step with the lyric emphasis. A slightly
                     // longer ease avoids the abrupt stop/start feel when lines are close together.
+                    guard followsPlayback else { return }
                     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) {
                         proxy.scrollTo(max(line, 0), anchor: anchor)
                     }
                 }
                 .onAppear { proxy.scrollTo(max(currentLine, 0), anchor: anchor) }
+                .overlay(alignment: .bottom) {
+                    if !followsPlayback && currentLine >= 0 {
+                        Button {
+                            followsPlayback = true
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
+                                proxy.scrollTo(currentLine, anchor: anchor)
+                            }
+                        } label: {
+                            Label("Follow playback", systemImage: "dot.radiowaves.left.and.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(immersive ? .white : palette.onSurface)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 9)
+                                .background(immersive ? Color.black.opacity(0.42) : palette.surface, in: Capsule())
+                                .overlay(Capsule().stroke(immersive ? Color.white.opacity(0.18) : palette.outline.opacity(0.4), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+                        .padding(.bottom, compact ? 18 : 28)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
             }
         }
         .onAppear { visible = true }
@@ -685,7 +743,7 @@ struct SyncedLyricsView: View {
             if distance == 2 { return 1.0 }
             return 1.8
         }()
-        return VStack(alignment: vocalistAlignment, spacing: compact ? 2 : 5) {
+        let lyricContent = VStack(alignment: vocalistAlignment, spacing: compact ? 2 : 5) {
             if wordTimed, let words = bracketed.words {
                 SyncedLyricWordText(
                     text: text,
@@ -726,9 +784,24 @@ struct SyncedLyricsView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: vocalistFrameAlignment)
-        .blur(radius: lineBlur)
-        .scaleEffect(isCurrent || compact || immersive ? 1 : 0.96, anchor: line.vocalist == 2 ? .trailing : .leading)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: isCurrent)
+
+        return lyricContent
+            .padding(.horizontal, isCurrent && immersive ? 16 : 0)
+            .padding(.vertical, isCurrent && immersive ? 13 : 0)
+            .background {
+                if isCurrent && immersive {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(colors?.activeLineFill ?? palette.surface.opacity(0.56))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .stroke(colors?.activeLineStroke ?? palette.primary.opacity(0.55), lineWidth: 1)
+                        }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: vocalistFrameAlignment)
+            .blur(radius: lineBlur)
+            .scaleEffect(isCurrent || compact || immersive ? 1 : 0.96, anchor: line.vocalist == 2 ? .trailing : .leading)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: isCurrent)
     }
 }
 

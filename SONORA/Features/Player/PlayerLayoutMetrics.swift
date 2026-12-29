@@ -30,4 +30,9 @@ enum PlayerLayoutMetrics {
 
     static let navigationIconScale: CGFloat = 0.88
     static let navigationCentresW: [CGFloat] = [0.143, 0.381, 0.619, 0.857]
+
+    // Vertical Now Playing card paging.
+    static let cardSwitchDistance: CGFloat = 64
+    static let cardSwitchPredictedDistance: CGFloat = 180
+    static let lyricsCardCornerRadius: CGFloat = 28
 }

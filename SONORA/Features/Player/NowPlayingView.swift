@@ -19,6 +19,8 @@ struct NowPlayingView: View {
     @Environment(\.playerReduceMotion) private var reduceMotion
     @Environment(\.appNavigationBottomInset) private var navigationBottomInset
     @Environment(\.appNavigationIsShared) private var sharedNavigation
+    @Environment(AnimatedArtworkStore.self) private var animatedArtworkStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var artworkDrag = 0.0
     @State private var artworkGestureMode = 0
     @State private var artworkGestureEntry: UUID?
@@ -35,7 +37,12 @@ struct NowPlayingView: View {
     @State private var showsEqualizer = false
     @State private var showsSleepTimer = false
     @State private var showsOptionsCard = false
+    @State private var playerPage = 0
+    @State private var pageDrag: CGFloat = 0
+    @State private var pageDragActive = false
+    @State private var animatedArtwork: AnimatedArtwork?
     @AppStorage("player.technicalBadgeMode") private var technicalBadgeMode = 0
+    @AppStorage("player.animatedArtworkEnabled") private var animatedArtworkEnabled = false
     @State private var optionsSourceFrame: CGRect = .zero
     @GestureState private var artworkGestureActive = false
     @GestureState private var dismissGestureActive = false
@@ -71,44 +78,24 @@ struct NowPlayingView: View {
                 let width = geometry.size.width
                 let height = geometry.size.height
                 ZStack {
+                    animatedArtworkSurface(width: width, height: height)
+
                     Color.clear.contentShape(Rectangle())
                         .gesture(dismissPullGesture())
                         .accessibilityAction(named: "Close player") { close() }
                     artworkInteraction(width: width)
                         .frame(width: width, height: height * 0.55)
                         .position(x: width / 2, y: height * 0.275)
-                    Button { reveal(song, album: false) } label: {
-                        Text(song.title)
-                        .font(.system(size: PlayerButtonConstants.titleSize * PlayerLayoutMetrics.titleScale, weight: PlayerButtonConstants.titleWeight))
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                    }
-                        .accessibilityIdentifier("nowPlayingTitle")
-                        .frame(width: width - 32).position(x: width / 2, y: height * PlayerArtworkComposition.titleCentreH)
+                    playerMainCard(song: song, state: state, width: width, height: height)
+                        .offset(y: pageOffset(height: height))
+                        .opacity(pageOpacity)
+                        .allowsHitTesting(playerPage == 0)
                         .simultaneousGesture(dismissPullGesture())
-                    artistAlbumMenu(song)
-                        .accessibilityIdentifier("nowPlayingAlbum")
-                        .frame(width: width - 32).position(x: width / 2, y: height * 0.633)
+
+                    playerLyricsCard(song: song, width: width, height: height)
+                        .offset(y: lyricsPageOffset(height: height))
+                        .allowsHitTesting(playerPage == 1)
                         .simultaneousGesture(dismissPullGesture())
-                    referenceOptions(song, state: state, width: width)
-                        .frame(width: width, height: 48).position(x: width / 2, y: height * PlayerLayoutMetrics.secondaryCentreH)
-                    let waveformHeight = height * PlayerLayoutMetrics.waveformHeightH
-                    let waveformCentreY = height * PlayerLayoutMetrics.transportCentreH
-                    let waveformBottom = waveformCentreY + waveformHeight / 2
-                    let navCentreY = AppNavigationMetrics.centreY(height: height, safeAreaBottom: navigationBottomInset)
-                    let navTop = navCentreY - (settings.playerBackground.navBarCapsule ? AppNavigationMetrics.capsuleHeight / 2 : 16)
-                    let bitrateCentreY = (waveformBottom + navTop) / 2
-                    ProgressSection(song: song, screenWidth: width, marksRevision: marksRevision, controlColors: artworkControls) { controls(state, width: width) }
-                        .frame(width: width - 20, height: waveformHeight)
-                        .position(x: width / 2, y: waveformCentreY)
-                    technicalBadge(song: song, state: state)
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: technicalBadgeMode)
-                        .frame(width: width - 24)
-                        .position(x: width / 2, y: bitrateCentreY)
-                        .simultaneousGesture(dismissPullGesture())
-                    if !sharedNavigation {
-                        referenceNavigation(width: width)
-                            .position(x: width / 2, y: navCentreY)
-                    }
                 }
                 .modifier(PlayerDockControlsMotion(reduceMotion: reduceMotion))
                 .foregroundStyle(playerInk)
@@ -129,17 +116,17 @@ struct NowPlayingView: View {
                 .modifier(PlayerDockControlsMotion(reduceMotion: reduceMotion))
             }
         }
-        .opacity(router.showsLyrics ? 0 : 1)
-        .scaleEffect(router.showsLyrics && !reduceMotion ? 0.985 : 1.0)
-        .allowsHitTesting(!router.showsLyrics)
-        .accessibilityHidden(router.showsLyrics)
+        .opacity(1)
+        .scaleEffect(1)
+        .allowsHitTesting(true)
+        .accessibilityHidden(false)
         .animation(
             reduceMotion
                 ? .linear(duration: 0.14)
-                : (router.showsLyrics
+                : (playerPage == 1
                     ? .easeOut(duration: 0.22)
                     : .easeOut(duration: 0.30).delay(0.14)),
-            value: router.showsLyrics
+            value: playerPage
         )
         .ignoresSafeArea()
         .persistentSystemOverlays(.visible)
@@ -160,6 +147,18 @@ struct NowPlayingView: View {
             guard !Task.isCancelled else { return }
             artworkDominant = sampled.artworkDominant
             artworkDominantPath = artworkURL.path
+        }
+        .task(id: "\(state.currentSong?.id ?? 0)|\(animatedArtworkEnabled)|\(animatedArtworkStore.manualArtworkRevision)") {
+            animatedArtwork = nil
+            guard animatedArtworkEnabled else { return }
+            guard let song = state.currentSong else { return }
+            if let custom = animatedArtworkStore.manualArtwork(for: song.albumId) {
+                animatedArtwork = custom
+                return
+            }
+            let result = await animatedArtworkStore.artwork(for: song)
+            guard !Task.isCancelled else { return }
+            animatedArtwork = result
         }
         .onChange(of: artworkGestureActive) { _, active in
             guard !active else { return }
@@ -182,7 +181,10 @@ struct NowPlayingView: View {
             }
         }
         .onChange(of: dock.isMoving, initial: true) { _, active in player.setVisualMotion(.presentation, active: active) }
-        .onAppear { dock.playerDidAppear() }
+        .onAppear {
+            router.showsLyrics = false
+            dock.playerDidAppear()
+        }
         .onDisappear {
             dock.playerDidDisappear()
             player.setVisualMotion(.presentation, active: false)
@@ -239,7 +241,7 @@ struct NowPlayingView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: actions.message)
         .routerSheets(active: true)
         .sheet(isPresented: $showsQueue) {
-            QueueSheet()
+            PowerampQueueSheet()
                 .environment(\.palette, nowPlayingSheetPalette)
                 .preferredColorScheme(themeScheme)
         }
@@ -268,6 +270,168 @@ struct NowPlayingView: View {
         return palette.tinted(for: Color(argb: effectiveDominant), scheme: themeScheme)
     }
 
+    private var pageOpacity: Double {
+        let progress = min(abs(pageDrag) / 120, 1)
+        return playerPage == 0 ? 1 - progress * 0.18 : 0.82 + progress * 0.18
+    }
+
+    private func pageOffset(height: CGFloat) -> CGFloat {
+        let settled = playerPage == 0 ? 0 : -height
+        return settled + pageDrag
+    }
+
+    private func lyricsPageOffset(height: CGFloat) -> CGFloat {
+        let settled = playerPage == 0 ? height : 0
+        return settled + pageDrag
+    }
+
+    @ViewBuilder
+    private func animatedArtworkSurface(width: CGFloat, height: CGFloat) -> some View {
+        if animatedArtworkEnabled, let url = animatedArtwork?.tallStreamURL {
+            AnimatedArtworkVideoView(
+                url: url,
+                isPlaying: player.state.isPlaying && scenePhase == .active && !reduceMotion
+            )
+            .frame(width: width, height: height)
+            .clipped()
+            .ignoresSafeArea()
+            .overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(0.08), location: 0),
+                        .init(color: .clear, location: 0.34),
+                        .init(color: .black.opacity(0.34), location: 0.78),
+                        .init(color: .black.opacity(0.64), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private func playerMainCard(song: Song, state: PlaybackState, width: CGFloat, height: CGFloat) -> some View {
+        Button { reveal(song, album: false) } label: {
+            Text(song.title)
+                .font(.system(size: PlayerButtonConstants.titleSize * PlayerLayoutMetrics.titleScale, weight: PlayerButtonConstants.titleWeight))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .accessibilityIdentifier("nowPlayingTitle")
+        .frame(width: width - 32)
+        .position(x: width / 2, y: height * PlayerArtworkComposition.titleCentreH)
+        .simultaneousGesture(dismissPullGesture())
+
+        artistAlbumMenu(song)
+            .accessibilityIdentifier("nowPlayingAlbum")
+            .frame(width: width - 32)
+            .position(x: width / 2, y: height * 0.633)
+            .simultaneousGesture(dismissPullGesture())
+
+        referenceOptions(song, state: state, width: width)
+            .frame(width: width, height: 48)
+            .position(x: width / 2, y: height * PlayerLayoutMetrics.secondaryCentreH)
+
+        let waveformHeight = height * PlayerLayoutMetrics.waveformHeightH
+        let waveformCentreY = height * PlayerLayoutMetrics.transportCentreH
+        let waveformBottom = waveformCentreY + waveformHeight / 2
+        let navCentreY = AppNavigationMetrics.centreY(height: height, safeAreaBottom: navigationBottomInset)
+        let navTop = navCentreY - (settings.playerBackground.navBarCapsule ? AppNavigationMetrics.capsuleHeight / 2 : 16)
+        let bitrateCentreY = (waveformBottom + navTop) / 2
+
+        ProgressSection(song: song, screenWidth: width, marksRevision: marksRevision, controlColors: artworkControls) {
+            controls(state, width: width)
+        }
+        .frame(width: width - 20, height: waveformHeight)
+        .position(x: width / 2, y: waveformCentreY)
+
+        technicalBadge(song: song, state: state)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: technicalBadgeMode)
+            .frame(width: width - 24)
+            .position(x: width / 2, y: bitrateCentreY)
+            .simultaneousGesture(dismissPullGesture())
+
+        if !sharedNavigation {
+            referenceNavigation(width: width)
+                .position(x: width / 2, y: navCentreY)
+        }
+    }
+
+    @ViewBuilder
+    private func playerLyricsCard(song: Song, width: CGFloat, height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Capsule()
+                .fill(playerInk.opacity(0.55))
+                .frame(width: 42, height: 5)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
+
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Lyrics")
+                        .font(.title3.weight(.bold))
+                    Text(song.title)
+                        .font(.footnote)
+                        .lineLimit(1)
+                        .opacity(0.72)
+                }
+                Spacer()
+                Button {
+                    showMainPlayerPage()
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.headline.weight(.bold))
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Close lyrics")
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+
+            LyricsPanel(song: song, immersive: false)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 12)
+                .padding(.bottom, navigationBottomInset + 8)
+        }
+        .foregroundStyle(playerInk)
+        .frame(width: width, height: height)
+        .background(.ultraThinMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: PlayerLayoutMetrics.lyricsCardCornerRadius, style: .continuous))
+        .padding(.top, 8)
+        .contentShape(Rectangle())
+    }
+
+    private func showLyricsPage() {
+        router.showsLyrics = false
+        withAnimation(reduceMotion ? .linear(duration: 0.14) : .spring(response: 0.42, dampingFraction: 0.88)) {
+            playerPage = 1
+            pageDrag = 0
+        }
+    }
+
+    private func showMainPlayerPage() {
+        router.showsLyrics = false
+        withAnimation(reduceMotion ? .linear(duration: 0.14) : .spring(response: 0.42, dampingFraction: 0.88)) {
+            playerPage = 0
+            pageDrag = 0
+        }
+    }
+
+    private func commitPageDrag(translation: CGFloat, predicted: CGFloat) {
+        pageDragActive = false
+        let shouldSwitch = abs(translation) > PlayerLayoutMetrics.cardSwitchDistance ||
+            abs(predicted) > PlayerLayoutMetrics.cardSwitchPredictedDistance
+        if shouldSwitch {
+            if playerPage == 0 { showLyricsPage() } else { showMainPlayerPage() }
+        } else {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) {
+                pageDrag = 0
+            }
+        }
+    }
+
     private func artworkInteraction(width: CGFloat) -> some View {
         Rectangle().fill(Color.white.opacity(0.001))
         .contentShape(Rectangle())
@@ -285,7 +449,14 @@ struct NowPlayingView: View {
                     let direction = sample.translation.width < 0 ? 1 : -1
                     let available = canSwipeArtwork(direction)
                     artworkDrag = Double(sample.translation.width / max(width, 1)).clamped(-0.95, 0.95) * (available ? 1 : 0.12)
-                } else { pulled(sample.translation.height) }
+                } else if (playerPage == 0 && sample.translation.height < 0) ||
+                            (playerPage == 1 && sample.translation.height > 0) {
+                    pageDragActive = true
+                    let direction = playerPage == 0 ? min(sample.translation.height, 0) : max(sample.translation.height, 0)
+                    pageDrag = direction
+                } else {
+                    pulled(sample.translation.height)
+                }
             }
             .onEnded { sample in
                 defer { artworkGestureMode = 0; artworkGestureEntry = nil }
@@ -299,7 +470,11 @@ struct NowPlayingView: View {
                     else if direction < 0 { player.skipToPreviousItem() }
                     else { restoreArtworkDrag() }
                 } else if artworkGestureMode == 2 {
-                    pullEnded(sample.translation.height, sample.predictedEndTranslation.height)
+                    if pageDragActive {
+                        commitPageDrag(translation: sample.translation.height, predicted: sample.predictedEndTranslation.height)
+                    } else {
+                        pullEnded(sample.translation.height, sample.predictedEndTranslation.height)
+                    }
                 } else { restoreArtworkDrag() }
             })
         .accessibilityElement()
@@ -328,13 +503,28 @@ struct NowPlayingView: View {
             .onChanged { sample in
                 let dy = sample.translation.height
                 let dx = sample.translation.width
-                if !dismissDragActive {
-                    guard dy > abs(dx) * 1.15, dy > 0 else { return }
-                    dismissDragActive = true
+                if !dismissDragActive && !pageDragActive {
+                    guard abs(dy) > abs(dx) * 1.15 else { return }
+                    if (playerPage == 0 && dy < 0) || (playerPage == 1 && dy > 0) {
+                        pageDragActive = true
+                    } else if playerPage == 0 && dy > 0 {
+                        dismissDragActive = true
+                    } else {
+                        return
+                    }
                 }
-                pulled(dy)
+                if pageDragActive {
+                    let direction = playerPage == 0 ? min(dy, 0) : max(dy, 0)
+                    pageDrag = direction.clamped(-UIScreen.main.bounds.height, UIScreen.main.bounds.height)
+                } else {
+                    pulled(dy)
+                }
             }
             .onEnded { sample in
+                if pageDragActive {
+                    commitPageDrag(translation: sample.translation.height, predicted: sample.predictedEndTranslation.height)
+                    return
+                }
                 guard dismissDragActive else { return }
                 dismissDragActive = false
                 pullEnded(sample.translation.height, sample.predictedEndTranslation.height)
@@ -372,9 +562,7 @@ struct NowPlayingView: View {
     private func next() { player.skipNext() }
 
     private func openLyrics() {
-        withAnimation(reduceMotion ? .linear(duration: 0.14) : .easeInOut(duration: 0.34)) {
-            router.showsLyrics = true
-        }
+        showLyricsPage()
     }
 
     @ViewBuilder
@@ -507,7 +695,7 @@ struct NowPlayingView: View {
             }
             .accessibilityLabel("Repeat")
         case .lyrics:
-            ToggleIcon(systemImage: "quote.bubble", active: router.showsLyrics, iconWidth: iconWidth) {
+            ToggleIcon(systemImage: "quote.bubble", active: playerPage == 1, iconWidth: iconWidth) {
                 openLyrics()
             }
             .accessibilityLabel(L("Lyrics"))
