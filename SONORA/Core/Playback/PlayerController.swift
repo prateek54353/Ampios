@@ -1406,26 +1406,30 @@ final class PlayerController {
             // MediaPlayer's Lock Screen can time out while waiting for an HLS download and
             // transcode. Materialize local clips before publishing animated artwork so its
             // request handler can return immediately when the user expands the Lock Screen.
-            let squareVideo: URL?
-            if let result, let streamURL = result.squareStreamURL {
-                squareVideo = streamURL.isFileURL
+            // Prepare both renditions in parallel. Tall is the preferred system
+            // artwork, but one failed export must not disable animated artwork
+            // completely when the other rendition is available.
+            async let squareVideo: URL? = {
+                guard let result, let streamURL = result.squareStreamURL else { return nil }
+                return streamURL.isFileURL
                     ? streamURL
                     : await store.localVideoFile(for: streamURL, artworkID: result.id + "|square", aspectRatio: 1)
-            } else {
-                squareVideo = nil
-            }
-            let tallVideo: URL?
-            if let result, let streamURL = result.tallStreamURL {
-                tallVideo = streamURL.isFileURL
+            }()
+            async let tallVideo: URL? = {
+                guard let result, let streamURL = result.tallStreamURL else { return nil }
+                return streamURL.isFileURL
                     ? streamURL
                     : await store.localVideoFile(for: streamURL, artworkID: result.id + "|tall", aspectRatio: 0.75)
-            } else {
-                tallVideo = nil
-            }
+            }()
+            let resolvedSquareVideo = await squareVideo
+            let resolvedTallVideo = await tallVideo
             guard !Task.isCancelled, self.state.currentSong?.id == song.id else { return }
             self.animatedArtwork = result
-            self.animatedSquareVideoURL = squareVideo
-            self.animatedTallVideoURL = tallVideo
+            // Keep both MediaPlayer slots animated even if only one rendition
+            // could be materialized. The tall rendition remains the preferred
+            // source wherever the system supports it.
+            self.animatedSquareVideoURL = resolvedSquareVideo ?? resolvedTallVideo
+            self.animatedTallVideoURL = resolvedTallVideo ?? resolvedSquareVideo
             self.animatedArtworkTask = nil
             self.updateNowPlaying()
         }
@@ -1437,8 +1441,10 @@ final class PlayerController {
               let store = animatedArtworkStore else { return }
         let supported = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
 
+        // Prefer tall artwork. If one local rendition failed, reuse the other
+        // animated asset instead of silently falling back to a static cover.
         if supported.contains(MPNowPlayingInfoProperty1x1AnimatedArtwork),
-           let videoURL = animatedSquareVideoURL {
+           let videoURL = animatedSquareVideoURL ?? animatedTallVideoURL {
             let artworkID = animatedArtwork.id + "|square"
             info[MPNowPlayingInfoProperty1x1AnimatedArtwork] = MPMediaItemAnimatedArtwork(
                 artworkID: artworkID,
@@ -1455,7 +1461,7 @@ final class PlayerController {
         }
 
         if supported.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork),
-           let videoURL = animatedTallVideoURL {
+           let videoURL = animatedTallVideoURL ?? animatedSquareVideoURL {
             let artworkID = animatedArtwork.id + "|tall"
             info[MPNowPlayingInfoProperty3x4AnimatedArtwork] = MPMediaItemAnimatedArtwork(
                 artworkID: artworkID,

@@ -73,9 +73,12 @@ struct AlbumArtworkView: View {
     @Environment(AnimatedArtworkStore.self) private var animatedArtwork
 
     var body: some View {
-        if let custom = animatedArtwork.manualArtwork(for: albumId), let videoURL = custom.squareStreamURL {
+        if let custom = animatedArtwork.manualArtwork(for: albumId),
+           let videoURL = custom.tallStreamURL ?? custom.squareStreamURL {
             if animateCustomCover {
-                AnimatedArtworkVideoView(url: videoURL, isPlaying: true)
+                // Use the tall rendition by default so animated covers match
+                // the tall player and Lock Screen artwork composition.
+                AnimatedArtworkVideoView(url: custom.tallStreamURL ?? videoURL, isPlaying: true)
             } else if let previewPath = animatedArtwork.manualPreviewPath(for: albumId) {
                 FileImageView(path: previewPath, maxPixels: maxPixels) {
                     SongArtworkView(url: library.albumCoverSong[albumId]?.url, maxPixels: maxPixels, placeholder: "square.stack", immersiveHero: immersiveHero)
