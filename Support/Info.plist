@@ -5,7 +5,7 @@
 	<key>MusicHapticsSupported</key>
 	<true/>
 	<key>AmpWidgetAppGroup</key>
-	<string>group.com.prateek.sonora</string>
+	<string>group.com.prateek.ampios</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleLocalizations</key>
@@ -119,20 +119,16 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.prateek.sonora</string>
+			<string>com.prateek.ampios</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>sonora</string>
-				<string>amp</string>
-				<string>erhu</string>
+				<string>ampios</string>
 			</array>
 		</dict>
 	</array>
 	<key>NSUserActivityTypes</key>
 	<array>
-		<string>com.prateek.sonora.nowplaying</string>
-		<string>com.amp.nowplaying</string>
-		<string>com.erhu.nowplaying</string>
+		<string>com.prateek.ampios.nowplaying</string>
 	</array>
 </dict>
 </plist>

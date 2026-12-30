@@ -2,6 +2,8 @@
 
 ## 1.2.0 — SONORA
 
+The current product identity is now **ampios**. The SONORA heading below describes the previous 1.2.0 release state.
+
 - Rebranded the app, onboarding, Settings, About, widget labels, and system playback labels as SONORA.
 - Added centralized obsidian, elevated surface, typography, spacing, radius, and motion tokens with the SONORA violet accent.
 - Updated the app, widget, and shared app-group identifiers to provisional SONORA identifiers; kept legacy app groups and URL schemes registered for compatibility.

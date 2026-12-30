@@ -43,9 +43,9 @@ See [docs/BUILDING.md](docs/BUILDING.md) for the CI workflows and build details.
 
 The project uses these provisional identifiers pending confirmation of the final organization domain:
 
-- App: `com.prateek.sonora`
-- Widget extension: `com.prateek.sonora.playerwidget`
-- Shared app group: `group.com.prateek.sonora`
+- App: `com.prateek.ampios`
+- Widget extension: `com.prateek.ampios.playerwidget`
+- Shared app group: `group.com.prateek.ampios`
 
 They are placeholders, not claims of domain ownership. The old Amp and Erhu URL schemes and app groups remain as compatibility registrations for existing widget payloads and launch links. A bundle identifier change creates a new iOS app sandbox. iOS does not let the new app directly read another bundle ID's private Documents, Application Support, or Keychain items; use Files or a device backup/restore path for user data that does not migrate through an entitled shared container. Existing in-container directory migration remains non-destructive.
 

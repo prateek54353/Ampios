@@ -4,9 +4,7 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.prateek.sonora</string>
-		<string>group.com.amp.player</string>
-		<string>group.com.erhu.player</string>
+		<string>group.com.prateek.ampios</string>
 	</array>
 </dict>
 </plist>

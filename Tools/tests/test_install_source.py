@@ -13,7 +13,7 @@ spec.loader.exec_module(source)
 
 class InstallerSourceTests(unittest.TestCase):
     def setUp(self):
-        self.metadata = dict(version="1.2.291", buildVersion="291", bundleIdentifier="com.prateek.sonora",
+        self.metadata = dict(version="1.2.291", buildVersion="291", bundleIdentifier="com.prateek.ampios",
                              minOSVersion="17.0", size=13288448, sha256="a" * 64,
                              appPermissions=dict(entitlements=["com.apple.security.application-groups"],
                                                  privacy={"NSLocalNetworkUsageDescription": "Local transfer"}),
@@ -28,7 +28,7 @@ class InstallerSourceTests(unittest.TestCase):
         feed = source.generate(self.metadata, self.release)
         app = feed["apps"][0]
         version = app["versions"][0]
-        self.assertEqual(app["bundleIdentifier"], "com.prateek.sonora")
+        self.assertEqual(app["bundleIdentifier"], "com.prateek.ampios")
         for key in ("version", "downloadURL", "size", "minOSVersion"):
             self.assertEqual(app[key], version[key])
         self.assertEqual(version["buildVersion"], "291")

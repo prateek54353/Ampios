@@ -120,7 +120,7 @@ final class LibraryInteractionTests: XCTestCase {
 
     @MainActor func testWhatsNewIsCompactAndOnlyShowsThisVersionsChanges() {
         let app = launch("whats-new")
-        let title = app.staticTexts["What's new in SONORA"]
+        let title = app.staticTexts["What's new in ampios"]
         XCTAssertTrue(title.waitForExistence(timeout: 20))
         XCTAssertGreaterThan(title.frame.minY, app.frame.height * 0.35, "Release notes should occupy a compact bottom sheet")
         XCTAssertTrue(app.staticTexts["Songs keeps your filters when you change screens."].exists)

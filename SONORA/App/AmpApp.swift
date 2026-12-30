@@ -57,20 +57,11 @@ struct AmpApp: App {
                     spotlightLaunch.request(.target(target))
                     performPendingSpotlightAction()
                 }
-                .onContinueUserActivity("com.prateek.sonora.nowplaying") { _ in
+                .onContinueUserActivity("com.prateek.ampios.nowplaying") { _ in
                     playerLaunch.request()
                     openRequestedPlayer()
                 }
-                .onContinueUserActivity("com.amp.nowplaying") { _ in
-                    logLifecycle("onContinueUserActivity type=com.amp.nowplaying")
-                    playerLaunch.request()
-                    openRequestedPlayer()
-                }
-                .onContinueUserActivity("com.erhu.nowplaying") { _ in
-                    playerLaunch.request()
-                    openRequestedPlayer()
-                }
-                .userActivity("com.prateek.sonora.nowplaying", isActive: services.player.state.currentSong != nil) { activity in
+                .userActivity("com.prateek.ampios.nowplaying", isActive: services.player.state.currentSong != nil) { activity in
                     activity.title = services.player.state.currentSong?.title
                     activity.userInfo = services.player.state.currentSong.map { ["songID": $0.id] }
                     activity.targetContentIdentifier = services.player.state.currentSong.map { "amp.track.\($0.id)" }

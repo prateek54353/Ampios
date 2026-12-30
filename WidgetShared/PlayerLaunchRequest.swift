@@ -6,7 +6,7 @@ struct PlayerLaunchRequest: Equatable {
 
     init(command: Command? = nil) { self.command = command }
     init?(url: URL) {
-        guard ["sonora", "amp", "erhu"].contains(url.scheme?.lowercased() ?? ""),
+        guard url.scheme?.lowercased() == "ampios",
               url.host?.lowercased() == "player", url.user == nil, url.port == nil,
               url.path.isEmpty || url.path == "/" else { return nil }
         let actions = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.filter { $0.name == "action" } ?? []
@@ -19,7 +19,7 @@ struct PlayerLaunchRequest: Equatable {
 
     static func url(command: Command? = nil) -> URL {
         var parts = URLComponents()
-        parts.scheme = "sonora"
+        parts.scheme = "ampios"
         parts.host = "player"
         if let command { parts.queryItems = [URLQueryItem(name: "action", value: command.rawValue)] }
         return parts.url!

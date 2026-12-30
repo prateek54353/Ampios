@@ -1,6 +1,6 @@
 name: SONORA
 options:
-  bundleIdPrefix: com.prateek.sonora
+  bundleIdPrefix: com.prateek.ampios
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -39,7 +39,7 @@ targets:
         product: vorbis
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.prateek.sonora
+        PRODUCT_BUNDLE_IDENTIFIER: com.prateek.ampios
         CODE_SIGN_ENTITLEMENTS: Support/Amp.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Support/Amp-Bridging-Header.h
         HEADER_SEARCH_PATHS: "$(inherited) $(SRCROOT)"
@@ -86,7 +86,7 @@ targets:
     sources: [SONORAPlayerWidget, WidgetShared]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.prateek.sonora.playerwidget
+        PRODUCT_BUNDLE_IDENTIFIER: com.prateek.ampios.playerwidget
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) AMP_WIDGET_EXTENSION"
         INFOPLIST_FILE: Support/WidgetInfo.plist
         CODE_SIGN_ENTITLEMENTS: Support/AmpPlayerWidget.entitlements

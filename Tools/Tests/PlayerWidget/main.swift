@@ -35,8 +35,8 @@ check(roundTrip == updated, "Current-track snapshot round trip retains its artwo
 for command in [PlayerLaunchRequest.Command.toggle, .play, .pause, .previous, .next] {
     check(PlayerLaunchRequest(url: PlayerLaunchRequest.url(command: command))?.command == command, "Widget links match the app's command routing")
 }
-check(PlayerLaunchRequest(url: URL(string: "erhu://player")!) != nil, "Legacy player links remain valid")
-for invalid in ["https://player", "amp://settings", "amp://player?action=delete", "amp://player?action=next&action=previous", "amp://player/other", "amp://user@player"] {
+check(PlayerLaunchRequest(url: URL(string: "ampios://player")!) != nil, "ampios player links remain valid")
+for invalid in ["https://player", "sonora://player", "amp://settings", "amp://player?action=delete", "amp://player?action=next&action=previous", "amp://player/other", "amp://user@player"] {
     check(PlayerLaunchRequest(url: URL(string: invalid)!) == nil, "Reject invalid player command: \(invalid)")
 }
 let legacyProfile = try profile([PlayerWidgetStorage.legacyGroup])

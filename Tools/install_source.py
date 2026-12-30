@@ -64,8 +64,8 @@ def generate(metadata, release, previous=None):
     version = metadata["version"]
     version_key(version)
     tag = "v" + version
-    if metadata["bundleIdentifier"] != "com.prateek.sonora" or release["tag_name"] != tag:
-        raise ValueError("The release must match SONORA's actual IPA version and identity")
+    if metadata["bundleIdentifier"] != "com.prateek.ampios" or release["tag_name"] != tag:
+        raise ValueError("The release must match ampios's actual IPA version and identity")
     if release["draft"] or release["prerelease"]:
         raise ValueError("Draft and preview releases must not be advertised as updates")
     datetime.fromisoformat(release["published_at"].replace("Z", "+00:00"))
@@ -84,7 +84,7 @@ def generate(metadata, release, previous=None):
     versions, news = [], []
     if previous:
         apps = previous["apps"]
-        if len(apps) != 1 or apps[0]["bundleIdentifier"] != "com.prateek.sonora":
+        if len(apps) != 1 or apps[0]["bundleIdentifier"] != "com.prateek.ampios":
             raise ValueError("Unexpected existing source identity")
         versions = apps[0]["versions"]
         if any(version_key(item["version"]) > version_key(version) for item in versions):
@@ -93,7 +93,7 @@ def generate(metadata, release, previous=None):
             raise ValueError("A published version cannot silently change its binary")
         news = previous.get("news", [])
     versions = [entry] + [item for item in versions if item["version"] != version][:4]
-    app = dict(name="SONORA", bundleIdentifier="com.prateek.sonora", developerName="SONORA contributors",
+    app = dict(name="ampios", bundleIdentifier="com.prateek.ampios", developerName="ampios contributors",
                subtitle="Tu música. Tu espacio.",
                localizedDescription="Tu biblioteca musical local, con reproducción sin conexión, carátulas inmersivas, widgets y controles personalizables.",
                iconURL=ICON_URL, tintColor="9C684E", category="music", versions=versions,
@@ -103,9 +103,9 @@ def generate(metadata, release, previous=None):
                downloadURL=entry["downloadURL"], size=entry["size"], minOSVersion=entry["minOSVersion"])
     item = dict(title="SONORA " + version, identifier="sonora-" + tag, caption="Novedades y correcciones de SONORA.",
                 date=entry["date"], tintColor="9C684E", url=f"https://github.com/{REPO}/releases/tag/{tag}",
-                appID="com.prateek.sonora", notify=True)
-    return dict(name="SONORA", identifier="com.prateek.sonora.source", subtitle="Actualizaciones de SONORA",
-                description="Repositorio de instalación y actualizaciones de SONORA.", iconURL=ICON_URL,
+                appID="com.prateek.ampios", notify=True)
+    return dict(name="ampios", identifier="com.prateek.ampios.source", subtitle="Actualizaciones de ampios",
+                description="Repositorio de instalación y actualizaciones de ampios.", iconURL=ICON_URL,
                 website=f"https://github.com/{REPO}", tintColor="9C684E", sourceURL=SOURCE_URL,
                 apps=[app], news=[item] + [old for old in news if old["identifier"] != item["identifier"]][:4])
 
