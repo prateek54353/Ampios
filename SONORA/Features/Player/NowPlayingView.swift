@@ -288,36 +288,13 @@ struct NowPlayingView: View {
     @ViewBuilder
     private func animatedArtworkSurface(width: CGFloat, height: CGFloat) -> some View {
         if animatedArtworkEnabled, let url = animatedArtwork?.tallStreamURL {
-            // Treat the tall video as a hero cover, not as a full-screen layer behind
-            // the controls. It ends before the title; ReferencePlayerBackdrop owns
-            // everything below it using the user's selected background style.
-            let artworkHeight = PlayerArtworkComposition.artworkHeight(
-                in: CGSize(width: width, height: height)
+            // The 9:16 tall artwork is the complete Now Playing canvas.
+            // The title, waveform, transport and navigation controls render above it.
+            AnimatedArtworkVideoView(
+                url: url,
+                isPlaying: player.state.isPlaying && scenePhase == .active && !reduceMotion
             )
-
-            ZStack(alignment: .top) {
-                AnimatedArtworkVideoView(
-                    url: url,
-                    isPlaying: player.state.isPlaying && scenePhase == .active && !reduceMotion
-                )
-                .frame(width: width, height: artworkHeight)
-                .clipped()
-                // Keep the animated frame's natural colors at the title boundary.
-                .mask {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .white, location: 0),
-                            .init(color: .white, location: 0.68),
-                            .init(color: .white.opacity(0.74), location: 0.82),
-                            .init(color: .white.opacity(0.30), location: 0.94),
-                            .init(color: .clear, location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-            }
-            .frame(width: width, height: height, alignment: .top)
+            .frame(width: width, height: height)
             .clipped()
             .accessibilityHidden(true)
         }
