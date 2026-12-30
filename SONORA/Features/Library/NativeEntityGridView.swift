@@ -8,6 +8,7 @@ struct NativeEntityItem: Equatable, Sendable {
     let subtitle: String?
     let audioArtworkURL: URL?
     let fileArtworkPath: String?
+    let heroNavigationID: String?
     let circular: Bool
     let monogram: String?
     let placeholderSymbol: String
@@ -20,6 +21,7 @@ struct NativeEntityGridView<Header: View>: UIViewControllerRepresentable {
     @Environment(\.sizeCategory) private var sizeCategory
     @Environment(\.locale) private var locale
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.heroNavigationNamespace) private var heroNavigationNamespace
 
     let items: [NativeEntityItem]
     let showsAlphabetPadding: Bool
@@ -28,6 +30,7 @@ struct NativeEntityGridView<Header: View>: UIViewControllerRepresentable {
     let isLoading: Bool
     let palette: AppPalette
     let artworkChangeVersion: Int
+    let gridScope: String
     let scrollHandle: NativeScrollHandle
     let onSelect: (NativeEntityItem) -> Void
     let onRefresh: () -> Void
@@ -47,6 +50,8 @@ struct NativeEntityGridView<Header: View>: UIViewControllerRepresentable {
             palette: palette,
             typography: NativeTypography(typeface: settings?.typeface ?? .system, bold: settings?.boldText == true || legibilityWeight == .bold, sizeCategory: sizeCategory, locale: locale),
             artworkChangeVersion: artworkChangeVersion,
+            gridScope: gridScope,
+            heroNavigationNamespace: heroNavigationNamespace,
             scrollHandle: scrollHandle,
             header: header(),
             onSelect: onSelect,
@@ -76,11 +81,12 @@ final class NativeEntityGridController<Header: View>: UICollectionViewController
     private var cachedHeaderHeight: CGFloat = 0
     private var lastLayoutWidth: CGFloat = 0
     private weak var boundScrollHandle: NativeScrollHandle?
-    private var gridColumnsOverride: Int? = {
-        let stored = UserDefaults.standard.integer(forKey: "library.grid.columns")
-        return stored >= 2 ? min(stored, 8) : nil
-    }()
+    private var gridScope = "default"
+    private var gridColumnsOverride: Int?
     private var resizeStartColumns = 0
+    private var resizeStartScale: CGFloat = 1
+    private var resizeLastColumns = 0
+    private var heroNavigationNamespace: Namespace.ID?
 
     init(header: Header) {
         self.headerHost = UIHostingController(rootView: NativeHostedHeader(content: header))
@@ -102,11 +108,9 @@ final class NativeEntityGridController<Header: View>: UICollectionViewController
         collectionView.showsVerticalScrollIndicator = false
         collectionView.keyboardDismissMode = .interactive
         collectionView.contentInsetAdjustmentBehavior = .automatic
-        // One-finger scrolling remains native; two fingers are reserved for grid sizing.
+        // One-finger scrolling remains native; pinch is reserved for grid sizing.
         collectionView.panGestureRecognizer.maximumNumberOfTouches = 1
-        let resizeGesture = UIPanGestureRecognizer(target: self, action: #selector(handleGridResize(_:)))
-        resizeGesture.minimumNumberOfTouches = 2
-        resizeGesture.maximumNumberOfTouches = 2
+        let resizeGesture = UIPinchGestureRecognizer(target: self, action: #selector(handleGridResize(_:)))
         resizeGesture.cancelsTouchesInView = false
         resizeGesture.delegate = self
         collectionView.addGestureRecognizer(resizeGesture)
@@ -188,22 +192,31 @@ final class NativeEntityGridController<Header: View>: UICollectionViewController
         palette: AppPalette,
         typography: NativeTypography = NativeTypography(),
         artworkChangeVersion: Int,
+        gridScope: String,
+        heroNavigationNamespace: Namespace.ID?,
         scrollHandle: NativeScrollHandle,
         header: Header,
         onSelect: @escaping (NativeEntityItem) -> Void,
         onRefresh: @escaping () -> Void
     ) {
+        let scopeChanged = self.gridScope != gridScope
         let needsReload = self.items != items
             || self.showsAlphabetPadding != showsAlphabetPadding
             || self.typography != typography
             || self.palette != palette
             || self.artworkChangeVersion != artworkChangeVersion
+            || scopeChanged
 
         self.items = items
         self.showsAlphabetPadding = showsAlphabetPadding
         self.typography = typography
         self.palette = palette
         self.artworkChangeVersion = artworkChangeVersion
+        self.heroNavigationNamespace = heroNavigationNamespace
+        if scopeChanged {
+            self.gridScope = gridScope
+            self.gridColumnsOverride = loadGridColumns(for: gridScope)
+        }
         self.onSelect = onSelect
         self.onRefresh = onRefresh
 
@@ -273,7 +286,8 @@ final class NativeEntityGridController<Header: View>: UICollectionViewController
         guard let cell = collectionView.dequeueReusableCell(withReuseIdentifier: Self.cellID, for: indexPath) as? NativeEntityTileCell else {
             return UICollectionViewCell()
         }
-        cell.configure(item: items[indexPath.item], palette: palette, artworkChangeVersion: artworkChangeVersion, typography: typography)
+        cell.configure(item: items[indexPath.item], palette: palette, artworkChangeVersion: artworkChangeVersion,
+                       typography: typography, heroNavigationNamespace: heroNavigationNamespace)
         return cell
     }
 
@@ -324,18 +338,35 @@ final class NativeEntityGridController<Header: View>: UICollectionViewController
         max(2, Int((available + Spacing.lg) / (ArtworkSize.gridMin + Spacing.lg)))
     }
 
-    @objc private func handleGridResize(_ gesture: UIPanGestureRecognizer) {
+    private func loadGridColumns(for scope: String) -> Int? {
+        let stored = UserDefaults.standard.integer(forKey: gridStorageKey(scope))
+        return stored >= 1 ? min(stored, 8) : nil
+    }
+
+    private func gridStorageKey(_ scope: String) -> String {
+        "library.grid.columns.\(scope)"
+    }
+
+    private func currentColumnCount() -> Int {
+        let trailing = Spacing.gutter + (showsAlphabetPadding ? SongAlphabetMetrics.width : 0)
+        let available = max(collectionView.bounds.width - Spacing.gutter - trailing, 160)
+        return gridColumnsOverride ?? automaticColumnCount(available: available)
+    }
+
+    @objc private func handleGridResize(_ gesture: UIPinchGestureRecognizer) {
         switch gesture.state {
         case .began:
-            let trailing = Spacing.gutter + (showsAlphabetPadding ? SongAlphabetMetrics.width : 0)
-            let available = max(collectionView.bounds.width - Spacing.gutter - trailing, 160)
-            resizeStartColumns = gridColumnsOverride ?? automaticColumnCount(available: available)
+            resizeStartColumns = currentColumnCount()
+            resizeStartScale = max(gesture.scale, 0.01)
+            resizeLastColumns = resizeStartColumns
         case .changed:
-            // Drag up for more columns/smaller covers; drag down for fewer columns/larger covers.
-            let steps = Int((-gesture.translation(in: collectionView).y / 58).rounded())
-            let next = min(max(resizeStartColumns + steps, 2), 8)
-            guard next != gridColumnsOverride else { return }
+            // Pinch out for fewer columns/larger covers; pinch in for more columns/smaller covers.
+            let relativeScale = max(gesture.scale / resizeStartScale, 0.01)
+            let steps = Int((log(Double(relativeScale)) / log(1.18)).rounded())
+            let next = min(max(resizeStartColumns - steps, 1), 8)
+            guard next != resizeLastColumns else { return }
             gridColumnsOverride = next
+            resizeLastColumns = next
             UISelectionFeedbackGenerator().selectionChanged()
             UIView.animate(withDuration: 0.20, delay: 0,
                            options: [.beginFromCurrentState, .allowUserInteraction]) {
@@ -343,13 +374,14 @@ final class NativeEntityGridController<Header: View>: UICollectionViewController
                 self.collectionView.layoutIfNeeded()
             }
         case .ended, .cancelled, .failed:
-            UserDefaults.standard.set(gridColumnsOverride ?? 0, forKey: "library.grid.columns")
+            UserDefaults.standard.set(gridColumnsOverride ?? 0, forKey: gridStorageKey(gridScope))
         default:
             break
         }
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer is UIPinchGestureRecognizer { return true }
         guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
         let velocity = pan.velocity(in: collectionView)
         return abs(velocity.y) > abs(velocity.x) * 1.15
@@ -390,6 +422,30 @@ private final class NativeGridHeaderReusableView: UICollectionReusableView {
     }
 }
 
+private struct NativeEntityHeroSourceView: View {
+    let image: UIImage?
+    let heroID: String?
+    let namespace: Namespace.ID?
+    let circular: Bool
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Color.clear
+            }
+        }
+        .environment(\.heroNavigationNamespace, namespace)
+        .clipShape(circular
+                  ? AnyShape(Circle())
+                  : AnyShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)))
+        .heroNavigationSource(heroID)
+    }
+}
+
 /// Recycled UIKit tile cell for Albums, Artists, Album Artists, and Playlists.
 private final class NativeEntityTileCell: UICollectionViewCell {
     private let coverContainer = UIView()
@@ -402,6 +458,9 @@ private final class NativeEntityTileCell: UICollectionViewCell {
     private var artworkTask: Task<Void, Never>?
     private var currentKey = ""
     private var isCircular = false
+    private var heroNavigationID: String?
+    private var heroNavigationNamespace: Namespace.ID?
+    private var heroHost: UIHostingController<NativeEntityHeroSourceView>?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -473,6 +532,49 @@ private final class NativeEntityTileCell: UICollectionViewCell {
         ])
     }
 
+    private func updateHeroSource() {
+        guard let heroHost else { return }
+        heroHost.rootView = NativeEntityHeroSourceView(
+            image: coverImageView.image,
+            heroID: heroNavigationID,
+            namespace: heroNavigationNamespace,
+            circular: isCircular
+        )
+    }
+
+    private func configureHeroSource() {
+        guard heroNavigationID != nil, heroNavigationNamespace != nil else {
+            heroHost?.view.isHidden = true
+            return
+        }
+
+        if let heroHost {
+            heroHost.view.isHidden = false
+            updateHeroSource()
+            return
+        }
+
+        let host = UIHostingController(
+            rootView: NativeEntityHeroSourceView(
+                image: coverImageView.image,
+                heroID: heroNavigationID,
+                namespace: heroNavigationNamespace,
+                circular: isCircular
+            )
+        )
+        host.view.backgroundColor = .clear
+        host.view.isUserInteractionEnabled = false
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        coverContainer.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: coverContainer.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: coverContainer.trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: coverContainer.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: coverContainer.bottomAnchor),
+        ])
+        heroHost = host
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         if isCircular {
@@ -506,16 +608,24 @@ private final class NativeEntityTileCell: UICollectionViewCell {
         artworkTask?.cancel()
         artworkTask = nil
         currentKey = ""
+        heroNavigationID = nil
+        heroNavigationNamespace = nil
+        heroHost?.view.isHidden = true
         coverImageView.image = nil
         placeholderImageView.isHidden = true
         monogramLabel.isHidden = true
     }
 
-    func configure(item: NativeEntityItem, palette: AppPalette, artworkChangeVersion: Int, typography: NativeTypography = NativeTypography()) {
+    func configure(item: NativeEntityItem, palette: AppPalette, artworkChangeVersion: Int,
+                   typography: NativeTypography = NativeTypography(),
+                   heroNavigationNamespace: Namespace.ID?) {
         titleLabel.font = typography.font(15, weight: .semibold, style: .subheadline)
         subtitleLabel.font = typography.font(12, style: .caption1)
         monogramLabel.font = typography.font(36, weight: .bold, style: .largeTitle)
         isCircular = item.circular
+        heroNavigationID = item.heroNavigationID
+        self.heroNavigationNamespace = heroNavigationNamespace
+        configureHeroSource()
         let onSurface = UIColor(palette.onSurface)
         let onSurfaceVariant = UIColor(palette.onSurfaceVariant)
         coverContainer.backgroundColor = UIColor(palette.surfaceVariant)
@@ -546,6 +656,7 @@ private final class NativeEntityTileCell: UICollectionViewCell {
             if let url = item.audioArtworkURL {
                 if let cached = ArtworkLoader.shared.cachedImage(for: url, maxPixels: 320, fallbackSizes: [600, 144]) {
                     coverImageView.image = cached
+                    updateHeroSource()
                     placeholderImageView.isHidden = true
                     monogramLabel.isHidden = true
                 } else {
@@ -556,6 +667,7 @@ private final class NativeEntityTileCell: UICollectionViewCell {
                         let loaded = await ArtworkLoader.shared.image(for: url, maxPixels: 320)
                         guard let self, !Task.isCancelled, self.currentKey == fullKey else { return }
                         self.coverImageView.image = loaded
+                        self.updateHeroSource()
                         self.placeholderImageView.isHidden = loaded != nil || showMonogram
                         self.monogramLabel.isHidden = loaded != nil || !showMonogram
                     }
@@ -563,6 +675,7 @@ private final class NativeEntityTileCell: UICollectionViewCell {
             } else if let path = item.fileArtworkPath {
                 if let cached = ArtworkLoader.shared.cachedImage(atPath: path, maxPixels: 320) {
                     coverImageView.image = cached
+                    updateHeroSource()
                     placeholderImageView.isHidden = true
                     monogramLabel.isHidden = true
                 } else {
@@ -573,12 +686,14 @@ private final class NativeEntityTileCell: UICollectionViewCell {
                         let loaded = await ArtworkLoader.shared.image(atPath: path, maxPixels: 320)
                         guard let self, !Task.isCancelled, self.currentKey == fullKey else { return }
                         self.coverImageView.image = loaded
+                        self.updateHeroSource()
                         self.placeholderImageView.isHidden = loaded != nil || showMonogram
                         self.monogramLabel.isHidden = loaded != nil || !showMonogram
                     }
                 }
             } else {
                 coverImageView.image = nil
+                updateHeroSource()
                 placeholderImageView.isHidden = showMonogram
                 monogramLabel.isHidden = !showMonogram
             }
