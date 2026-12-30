@@ -302,6 +302,22 @@ struct NowPlayingView: View {
                 )
                 .frame(width: width, height: artworkHeight)
                 .clipped()
+                // Match the static artwork's seam treatment: the moving frame must
+                // dissolve into the artwork-derived backdrop instead of ending as a
+                // visible rectangular edge above the title.
+                .mask {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white, location: 0),
+                            .init(color: .white, location: 0.72),
+                            .init(color: .white.opacity(0.72), location: 0.84),
+                            .init(color: .white.opacity(0.28), location: 0.94),
+                            .init(color: .clear, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
                 .overlay {
                     LinearGradient(
                         stops: [
