@@ -288,12 +288,12 @@ struct NowPlayingView: View {
     @ViewBuilder
     private func animatedArtworkSurface(width: CGFloat, height: CGFloat) -> some View {
         if animatedArtworkEnabled, let url = animatedArtwork?.tallStreamURL {
-            // Keep the moving cover in the original upper artwork slot. The player itself
-            // ignores the safe area, so this begins above the status-bar content and ends
-            // immediately before the title/metadata section instead of covering the controls.
-            let artworkHeight = PlayerArtworkComposition.artworkHeight(
-                in: CGSize(width: width, height: height)
-            )
+            // Use the tall rendition through the waveform/transport area. The existing
+            // ReferencePlayerBackdrop remains underneath, so the selected player background
+            // style is revealed below this seam (frosted artwork, classic, solid, etc.).
+            let waveformHeight = height * PlayerLayoutMetrics.waveformHeightH
+            let waveformBottom = height * PlayerLayoutMetrics.transportCentreH + waveformHeight / 2
+            let artworkHeight = min(max(waveformBottom, 0), height)
 
             ZStack(alignment: .top) {
                 AnimatedArtworkVideoView(
@@ -309,9 +309,9 @@ struct NowPlayingView: View {
                     LinearGradient(
                         stops: [
                             .init(color: .white, location: 0),
-                            .init(color: .white, location: 0.72),
-                            .init(color: .white.opacity(0.72), location: 0.84),
-                            .init(color: .white.opacity(0.28), location: 0.94),
+                            .init(color: .white, location: 0.82),
+                            .init(color: .white.opacity(0.74), location: 0.90),
+                            .init(color: .white.opacity(0.30), location: 0.97),
                             .init(color: .clear, location: 1)
                         ],
                         startPoint: .top,
