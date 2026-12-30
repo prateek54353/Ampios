@@ -75,7 +75,7 @@ struct RetryPolicy: Sendable {
 }
 
 /// The user agent MusicBrainz asks every client to send.
-let metadataUserAgent = "SONORA/1.2 (https://github.com/prateek54353/SONORA)"
+let metadataUserAgent = "ampios/1.2 (https://github.com/prateek54353/SONORA)"
 
 /// GETs [url] and decodes the JSON answer, turning HTTP failures into [ProviderError]s.
 func fetchJSON<T: Decodable>(_ type: T.Type, _ url: URL, client: HTTPClient, headers: [String: String] = [:]) async throws -> T {

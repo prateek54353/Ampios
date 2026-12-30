@@ -17,7 +17,7 @@ struct WifiTransferView: View {
                 case .starting:
                     Button("Starting…") {}.disabled(true)
                 case .stopped:
-                    Text("Tap Start to open a private transfer page on this Wi-Fi. It stays on until you tap Stop, leave SONORA or lose this network. You can use other pages in SONORA while it runs.")
+                    Text("Tap Start to open a private transfer page on this Wi-Fi. It stays on until you tap Stop, leave ampios or lose this network. You can use other pages in ampios while it runs.")
                         .font(.subheadline)
                     Button { transfer.start() } label: { Label("Start transfer", systemImage: "wifi") }
                 }
@@ -40,13 +40,13 @@ struct WifiTransferView: View {
                 help("1. Put the phone and the computer on the same Wi-Fi network.")
                 help("2. Tap Start transfer, then scan the QR code or type the address in the computer's browser.")
                 help("3. Choose files or a folder (or drag them in) and press Send to phone.")
-                help("Music is saved to SONORA's folder (Files › On My iPhone › SONORA) and appears in your library shortly after.")
-                help("Keep SONORA open while sending: iOS pauses the transfer when the app is in the background.")
-                help("You can browse other pages in SONORA while the transfer stays active. Tap Stop to end the session.")
+                help("Music is saved to ampios's folder (Files › On My iPhone › ampios) and appears in your library shortly after.")
+                help("Keep ampios open while sending: iOS pauses the transfer when the app is in the background.")
+                help("You can browse other pages in ampios while the transfer stays active. Tap Stop to end the session.")
             }.toolSectionAppearance()
             Section("If the page does not load") {
                 help("Check both devices use the same network (not a guest network: those often block devices from seeing each other).")
-                help("Allow SONORA to find devices on your local network (Settings › Privacy & Security › Local Network).")
+                help("Allow ampios to find devices on your local network (Settings › Privacy & Security › Local Network).")
                 help("Turn off a VPN on either device, and type the address exactly, starting with http://.")
             }.toolSectionAppearance()
             Section {
@@ -83,7 +83,7 @@ struct WifiTransferView: View {
             case .failedToStart(let detail): return ("Could not start", "The transfer server didn't start (\(detail)). Check that Wi-Fi is on, then try again.")
             case .idleTimeout: return ("Transfer is off", "Stopped after 10 minutes without activity.")
             case .sessionExpired: return ("Transfer is off", "The session reached its time limit.")
-            case .backgrounded: return ("Transfer is off", "Stopped because SONORA moved to the background.")
+            case .backgrounded: return ("Transfer is off", "Stopped because ampios moved to the background.")
             default: return ("Transfer is off", "Send songs and folders from a computer's browser straight to this phone.")
             }
         }

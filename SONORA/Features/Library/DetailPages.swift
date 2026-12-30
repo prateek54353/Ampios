@@ -214,7 +214,7 @@ struct AlbumDetailView: View {
             Button(L("Cancel"), role: .cancel) {}
         } message: {
             let albumTitle = library.album(albumId).map { CollectionDisplayTitle.normalized($0.title) } ?? ""
-            Text(L("Permanently delete %d songs from “%@” from SONORA's folder in Files, the library and playlists? This cannot be undone.", songs.count, albumTitle))
+            Text(L("Permanently delete %d songs from “%@” from ampios's folder in Files, the library and playlists? This cannot be undone.", songs.count, albumTitle))
         }
         .sheet(isPresented: $showsAlbumInfo) {
             if let album = library.album(albumId) {

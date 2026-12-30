@@ -1761,7 +1761,7 @@ private struct PlayerEqualizerView: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("SONORA // SOUND LAB")
+                Text("ampios // SOUND LAB")
                     .font(.system(size: 11, weight: .black, design: .monospaced))
                     .tracking(2.2)
                     .foregroundStyle(ink)
@@ -2034,7 +2034,7 @@ private struct PlayerEqualizerView: View {
 
     private var footer: some View {
         HStack {
-            Text("SONORA DSP // BIQUAD IIR")
+            Text("ampios DSP // BIQUAD IIR")
             Spacer()
             Text("48K / 24-BIT READY")
         }

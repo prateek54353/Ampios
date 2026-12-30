@@ -17,13 +17,13 @@ struct IntroductionPage: Identifiable {
     let benefit: String
     let symbol: String
     static func pages() -> [Self] { [
-        .init(id: "welcome", eyebrow: "THIS IS SONORA", title: "Your music.\nIn full color.",
+        .init(id: "welcome", eyebrow: "THIS IS AMPIOS", title: "Your music.\nIn full color.",
               text: "A player for the music you own. Keep your collection on your iPhone, without an account or a music subscription.",
               benefit: "Your collection. Your listening space.", symbol: "music.note"),
         .init(id: "library", eyebrow: "A LIBRARY THAT FITS YOU", title: "Less searching.\nMore listening.",
               text: "Browse songs, albums, artists and playlists. Reorder or hide Library sections, jump by letter, and return to recent searches.",
               benefit: "Find your favorites, your way.", symbol: "square.grid.2x2.fill"),
-        .init(id: "import", eyebrow: "BRING YOUR COLLECTION", title: "Your files.\nStraight to SONORA.",
+        .init(id: "import", eyebrow: "BRING YOUR COLLECTION", title: "Your files.\nStraight to ampios.",
               text: "Import with Files or send music from your computer through Wi-Fi Transfer. Playback stays local; MP3, AAC, ALAC, FLAC and more are supported.",
               benefit: "Wi-Fi transfers stay on your local network.", symbol: "wifi"),
         .init(id: "listen", eyebrow: "MADE FOR LISTENING", title: "Press play.\nStay in the music.",
@@ -79,7 +79,7 @@ struct IntroductionView: View {
                     .ignoresSafeArea()
             }
             .foregroundStyle(palette.onSurface)
-            .navigationTitle("Welcome to SONORA").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Welcome to ampios").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(firstLaunch ? "Skip" : "Done", action: finish) } }
         }
     }
@@ -129,7 +129,7 @@ private struct IntroductionIllustration: View {
                         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("SONORA").font(.system(size: 40, weight: .heavy)).tracking(-1.8)
+                        Text("ampios").font(.system(size: 40, weight: .heavy)).tracking(-1.8)
                             .lineLimit(1).minimumScaleFactor(0.72)
                         Text("YOUR MUSIC. YOUR SOUND.").font(.system(size: 12, weight: .medium)).foregroundStyle(palette.onSurfaceVariant)
                     }

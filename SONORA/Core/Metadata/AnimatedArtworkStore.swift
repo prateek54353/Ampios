@@ -20,9 +20,9 @@ enum ManualAnimatedCoverError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unsupported: "Choose a video or GIF file."
-        case .cannotReadGIF: "SONORA couldn't read this GIF."
-        case .cannotWriteVideo: "SONORA couldn't prepare the animated cover video."
-        case .exportFailed: "SONORA couldn't convert this video for album artwork."
+        case .cannotReadGIF: "ampios couldn't read this GIF."
+        case .cannotWriteVideo: "ampios couldn't prepare the animated cover video."
+        case .exportFailed: "ampios couldn't convert this video for album artwork."
         }
     }
 }
@@ -103,7 +103,7 @@ final class AnimatedArtworkStore {
         request.httpMethod = "GET"
         request.timeoutInterval = 10
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("SONORA iOS animated artwork", forHTTPHeaderField: "User-Agent")
+        request.setValue("ampios iOS animated artwork", forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)

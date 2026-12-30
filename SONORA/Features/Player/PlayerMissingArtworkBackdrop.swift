@@ -22,7 +22,7 @@ struct PlayerMissingArtworkBackdrop: View {
         GeometryReader { geometry in
             (scheme == .light ? Color.white : Color.black)
                 .overlay {
-                    Text("SONORA").font(.system(size: min(geometry.size.width * 0.25, 120), weight: .heavy))
+                    Text("ampios").font(.system(size: min(geometry.size.width * 0.25, 120), weight: .heavy))
                         .tracking(-3).foregroundStyle((scheme == .light ? Color.black : .white).opacity(0.065))
                         .position(x: geometry.size.width / 2, y: geometry.size.height * 0.30)
                 }

@@ -114,7 +114,7 @@ struct SettingsView: View {
                 SettingsLink(L("Library & files"), subtitle: library.map { L("%d songs · Files, scanning and tags", $0.songs.count) } ?? L("Music folder, scanning, tags and artwork"), icon: "folder.fill", page: .library)
                     .accessibilityIdentifier("settingsMusicLibrary")
             }
-            SettingsGroup("SONORA") {
+            SettingsGroup("ampios") {
                 SettingsLink(L("Now Playing"), subtitle: L("Artwork, action buttons, waveform and visualizer"), icon: "waveform", page: .player)
                 Divider().padding(.leading, 72)
                 SettingsLink(L("Appearance & accessibility"), subtitle: (settings.customTheme?.name ?? L(settings.theme.label)) + (settings.accent == .blue ? " · " + L(settings.accent.label) : "") + " · " + L(settings.typeface.label) + (settings.boldText ? " · " + L("Bold text") : ""), icon: "paintpalette.fill", page: .appearance)
@@ -131,7 +131,7 @@ struct SettingsView: View {
                 Divider().padding(.leading, 72)
                 SettingsLink(L("Artwork Fetcher"), subtitle: L("Find album covers or change artist photos"), icon: "photo.on.rectangle.angled", tool: .artworkFetcher)
                 Divider().padding(.leading, 72)
-                SettingsLink(L("Wi-Fi Transfer"), subtitle: L("Send music from your computer to SONORA"), icon: "wifi", tool: .wifiTransfer)
+                SettingsLink(L("Wi-Fi Transfer"), subtitle: L("Send music from your computer to ampios"), icon: "wifi", tool: .wifiTransfer)
             }
             SettingsGroup(L("Support")) {
                 SettingsLink(L("Help, privacy & about"), subtitle: L("Guide, privacy, version and source code"), icon: "info.circle.fill", page: .about)
@@ -453,7 +453,7 @@ private struct NowPlayingSettingsView: View {
                     .accessibilityIdentifier("animatedArtworkToggle")
                     .padding(Spacing.lg)
                     .onChange(of: animatedArtworkEnabled) { _, _ in player.refreshSystemPlayback() }
-                Text(L("When enabled, SONORA looks up animated covers using the song's artist and album. The lookup service receives this metadata; results are cached on this device."))
+                Text(L("When enabled, ampios looks up animated covers using the song's artist and album. The lookup service receives this metadata; results are cached on this device."))
                     .font(.footnote)
                     .foregroundStyle(palette.onSurfaceVariant)
                     .padding(.horizontal, Spacing.lg)
@@ -589,13 +589,13 @@ private struct WidgetSettingsView: View {
                 Label(L("Cover focus"), systemImage: "photo").padding(Spacing.lg)
                 Label(L("Compact"), systemImage: "rectangle.compress.vertical").padding(Spacing.lg)
                 Label(L("Immersive"), systemImage: "rectangle.inset.filled").padding(Spacing.lg)
-                Text(L("Choose a style in the iPhone widget gallery. Each widget can use its own style; SONORA keeps its playback button shapes."))
+                Text(L("Choose a style in the iPhone widget gallery. Each widget can use its own style; ampios keeps its playback button shapes."))
                     .font(.footnote).foregroundStyle(.secondary).padding(Spacing.lg)
             }
             SettingsGroup(L("System controls")) {
-                Text(L("Lock Screen and Control Center playback buttons use the same player as SONORA. Widget buttons control playback without opening the app."))
+                Text(L("Lock Screen and Control Center playback buttons use the same player as ampios. Widget buttons control playback without opening the app."))
                     .font(.subheadline).padding(Spacing.lg)
-                Text(L("Touch and hold the SONORA app icon for Shuffle all, Search, Favorites and Wi-Fi Transfer."))
+                Text(L("Touch and hold the ampios app icon for Shuffle all, Search, Favorites and Wi-Fi Transfer."))
                     .font(.footnote).foregroundStyle(.secondary).padding([.horizontal, .bottom], Spacing.lg)
             }
             PlayerWidgetStatusSettings()
@@ -641,7 +641,7 @@ private struct LanguageSettingsView: View {
                     }
                 }
             }
-            Text(L("Changes apply immediately across SONORA. Song titles, artist names, and album metadata always stay in their original language."))
+            Text(L("Changes apply immediately across ampios. Song titles, artist names, and album metadata always stay in their original language."))
                 .font(.footnote)
                 .foregroundStyle(palette.onSurfaceVariant)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1116,7 +1116,7 @@ private struct PlayerBackgroundMiniPreview: View {
                         .font(.system(size: 8.5, weight: .bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                    Text(song?.artist ?? "SONORA")
+                    Text(song?.artist ?? "ampios")
                         .font(.system(size: 6.5, weight: .medium))
                         .foregroundStyle(.white.opacity(0.76))
                         .lineLimit(1)
@@ -1334,7 +1334,7 @@ private struct LibrarySettingsView: View {
                 HStack(spacing: Spacing.lg) {
                     SettingsIcon(symbol: "folder.fill")
                     VStack(alignment: .leading, spacing: Spacing.xs) {
-                        Text(L("On My iPhone › SONORA")).font(.headline)
+                        Text(L("On My iPhone › ampios")).font(.headline)
                         Text(L("Add music with Files, the + button, or Wi-Fi Transfer.")).font(.subheadline).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1428,7 +1428,7 @@ private struct AboutSettingsView: View {
     @State private var showingIntroduction = false
     var body: some View {
         SettingsPage {
-            SettingsGroup("SONORA") {
+            SettingsGroup("ampios") {
                 HStack(spacing: Spacing.lg) {
                     Image("SONORAMark")
                         .resizable()
@@ -1437,7 +1437,7 @@ private struct AboutSettingsView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Spacing.xs) {
-                        Text("SONORA").font(.title3.weight(.semibold))
+                        Text("ampios").font(.title3.weight(.semibold))
                         Text(L("YOUR MUSIC. YOUR SOUND.")).font(.subheadline).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, Spacing.sm)
@@ -1445,7 +1445,7 @@ private struct AboutSettingsView: View {
                 LabeledContent(L("Version"), value: AppBuildVersion.version(in: Bundle.main.infoDictionary ?? [:])).padding(Spacing.lg)
                 LabeledContent(L("Build"), value: AppBuildVersion.build(in: Bundle.main.infoDictionary ?? [:])).padding(Spacing.lg)
                 LabeledContent(L("Release"), value: AppBuildVersion.release(in: Bundle.main.infoDictionary ?? [:]) ?? L("Development")).padding(Spacing.lg)
-                Text(L("SONORA plays your local music with Bit-Perfect output, full-screen artwork, studio visualizers, synced lyrics, an 8-band equalizer, Transition Studio, tag & cover editing, Wi-Fi Transfer and Home Screen widgets."))
+                Text(L("ampios plays your local music with Bit-Perfect output, full-screen artwork, studio visualizers, synced lyrics, an 8-band equalizer, Transition Studio, tag & cover editing, Wi-Fi Transfer and Home Screen widgets."))
                     .font(.footnote).foregroundStyle(.secondary).padding([.horizontal, .bottom], Spacing.lg)
             }
             SettingsGroup(L("Privacy")) {
@@ -1467,17 +1467,17 @@ private struct AboutSettingsView: View {
                 }
                 Divider().padding(.leading, Spacing.lg)
                 Link(destination: URL(string: "https://github.com/prateek54353/SONORA/releases")!) {
-                    SettingsActionLabel(title: L("Download SONORA releases"), icon: "shippingbox", accessory: "arrow.up.right")
+                    SettingsActionLabel(title: L("Download ampios releases"), icon: "shippingbox", accessory: "arrow.up.right")
                 }
                 Divider().padding(.leading, Spacing.lg)
                 Link(destination: URL(string: "https://github.com/prateek54353/SONORA/issues")!) {
-                    SettingsActionLabel(title: L("Report a SONORA issue"), icon: "bubble.left", accessory: "arrow.up.right")
+                    SettingsActionLabel(title: L("Report an ampios issue"), icon: "bubble.left", accessory: "arrow.up.right")
                 }
-                Text("SONORA is maintained at github.com/prateek54353/SONORA. It builds on Erhu for iOS by Mohammed Azeemulla Khan, with original Android contributions by Lochan Thakke and Kshitij Kekunnaya. Original licenses and image credits remain applicable.")
+                Text("ampios is maintained at github.com/prateek54353/SONORA. It builds on Erhu for iOS by Mohammed Azeemulla Khan, with original Android contributions by Lochan Thakke and Kshitij Kekunnaya. Original licenses and image credits remain applicable.")
                     .font(.footnote).foregroundStyle(.secondary).padding(Spacing.lg)
             }
         }
-        .navigationTitle(L("About SONORA"))
+        .navigationTitle(L("About ampios"))
         .sheet(isPresented: $showingIntroduction) { IntroductionView().preferredColorScheme(themeScheme) }
     }
 }
@@ -1489,7 +1489,7 @@ private struct PlayerWidgetStatusSettings: View {
 
     var body: some View {
         SettingsGroup(L("Home Screen widget")) {
-            Text(L("Touch and hold your Home Screen → Edit → Add Widget → SONORA. Swipe to choose SONORA · Cover focus, SONORA · Compact or SONORA · Immersive. Each style adapts to your artwork's colors and lets you control playback without opening SONORA."))
+            Text(L("Touch and hold your Home Screen → Edit → Add Widget → ampios. Swipe to choose ampios · Cover focus, ampios · Compact or ampios · Immersive. Each style adapts to your artwork's colors and lets you control playback without opening ampios."))
                 .font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Spacing.lg).padding(.top, Spacing.lg)
             DisclosureGroup(L("Diagnostics")) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
@@ -1590,7 +1590,7 @@ private struct AudioSettingsView: View {
                     .padding(.horizontal, Spacing.lg)
                     .padding(.vertical, 10)
             }
-            Text(L("For supported recordings, SONORA shares the track ISRC with iOS. Enable Music Haptics in Settings > Accessibility > Music Haptics. iOS controls haptic intensity; apps cannot override it."))
+            Text(L("For supported recordings, ampios shares the track ISRC with iOS. Enable Music Haptics in Settings > Accessibility > Music Haptics. iOS controls haptic intensity; apps cannot override it."))
                 .font(.footnote).foregroundStyle(palette.onSurfaceVariant)
                 .padding(.horizontal, Spacing.lg)
 

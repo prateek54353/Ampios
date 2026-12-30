@@ -172,7 +172,7 @@ enum AppAccent: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var settingsDescription: String {
         switch self {
-        case .monochrome: "Classic black & white SONORA aesthetic"
+        case .monochrome: "Classic black & white ampios aesthetic"
         case .blue: "Apple Music iOS 27.2 blue highlight"
         }
     }

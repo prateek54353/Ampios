@@ -5,7 +5,7 @@ struct ImageCreditsView: View {
     var body: some View {
         List {
             Section {
-                Text("Creator and licence information for Commons images selected in SONORA. Images may be displayed resized or cropped. Follow the source licence if you share an image elsewhere.")
+                Text("Creator and licence information for Commons images selected in ampios. Images may be displayed resized or cropped. Follow the source licence if you share an image elsewhere.")
                     .font(.footnote).foregroundStyle(.secondary)
                 if credits.records.isEmpty { Text("No Commons images have been saved yet.").foregroundStyle(.secondary) }
             }

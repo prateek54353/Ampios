@@ -66,7 +66,7 @@ struct WhatsNewSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(L("What's new in SONORA"))
+                Text(L("What's new in ampios"))
                     .font(.headline).foregroundStyle(palette.onSurface)
                 Spacer()
                 Text(tag).font(.caption).foregroundStyle(palette.onSurfaceVariant)

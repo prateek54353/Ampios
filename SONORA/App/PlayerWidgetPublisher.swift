@@ -17,7 +17,7 @@ enum PlayerWidgetPublisher {
     static func publish(song: Song?, playing: Bool, positionMs: Int64 = 0, durationMs: Int64? = nil,
                         waveform: [UInt8]? = nil, database: LibraryDatabase? = nil, forceReload: Bool = false) {
         guard let folder = PlayerWidgetSnapshot.folder else {
-            lastError = "The installed signature does not provide a shared App Group for SONORA and its widget. Preserve the extension and provision the same group for both when signing."
+            lastError = "The installed signature does not provide a shared App Group for ampios and its widget. Preserve the extension and provision the same group for both when signing."
             return
         }
         let image = song.flatMap { ArtworkLoader.shared.cachedImage(for: $0.url, maxPixels: 600, fallbackSizes: [1200, 400, 300, 150, 120, 80]) }
@@ -38,7 +38,7 @@ enum PlayerWidgetPublisher {
             } else {
                 resolvedWaveform = nil
             }
-            var value = PlayerWidgetSnapshot(title: song?.title ?? "SONORA", artist: song?.artist ?? "Open your music",
+            var value = PlayerWidgetSnapshot(title: song?.title ?? "ampios", artist: song?.artist ?? "Open your music",
                                              isPlaying: playing, songID: song?.id, hasArtwork: image != nil)
             value.album = song?.album
             value.durationMs = durationMs ?? song?.durationMs

@@ -5,7 +5,7 @@
 	<key>AmpWidgetAppGroup</key>
 	<string>group.com.prateek.sonora</string>
 	<key>CFBundleDisplayName</key>
-	<string>SONORA Player</string>
+	<string>ampios Player</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

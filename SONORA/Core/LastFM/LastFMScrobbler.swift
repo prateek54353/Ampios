@@ -325,7 +325,7 @@ final class LastFMScrobbler {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        request.setValue("SONORA iOS Last.fm integration", forHTTPHeaderField: "User-Agent")
+        request.setValue("ampios iOS Last.fm integration", forHTTPHeaderField: "User-Agent")
         request.httpBody = Self.formBody(signed)
         let (data, response) = try await URLSession.shared.data(for: request)
         try Self.validate(data: data, response: response)
@@ -340,7 +340,7 @@ final class LastFMScrobbler {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        request.setValue("SONORA iOS Last.fm integration", forHTTPHeaderField: "User-Agent")
+        request.setValue("ampios iOS Last.fm integration", forHTTPHeaderField: "User-Agent")
         request.httpBody = Self.formBody(signed)
         let (data, response) = try await URLSession.shared.data(for: request)
         try Self.validate(data: data, response: response)

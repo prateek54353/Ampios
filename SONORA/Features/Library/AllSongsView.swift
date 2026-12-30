@@ -373,7 +373,7 @@ struct AllSongsView: View {
             }
             Button(L("Cancel"), role: .cancel) { pendingDeletion = [] }
         } message: {
-            Text("This permanently removes the selected audio files from SONORA, Files, the library and playlists. It cannot be undone. Separate copies elsewhere are kept.")
+            Text("This permanently removes the selected audio files from ampios, Files, the library and playlists. It cannot be undone. Separate copies elsewhere are kept.")
         }
     }
 

@@ -8,7 +8,7 @@ struct LibraryRecoveryView: View {
         ContentUnavailableView {
             Label(L("Library unavailable"), systemImage: "externaldrive.badge.exclamationmark")
         } description: {
-            Text(L("SONORA couldn't open your saved library. Your original database has not been replaced. No library changes are allowed until it can be opened."))
+            Text(L("ampios couldn't open your saved library. Your original database has not been replaced. No library changes are allowed until it can be opened."))
             Text(retryError ?? error).font(.caption)
         } actions: {
             Button(L("Try again")) {
@@ -35,7 +35,7 @@ struct PersistenceWarning: View {
             .alert(L("Storage needs attention"), isPresented: $showsDetails) {
                 Button(L("OK"), role: .cancel) {}
             } message: {
-                Text(health.details + "\n\n" + L("Reopen SONORA to retry reading saved data. Changes to an unreadable file are saved only after a recovery copy is made."))
+                Text(health.details + "\n\n" + L("Reopen ampios to retry reading saved data. Changes to an unreadable file are saved only after a recovery copy is made."))
             }
         }
     }

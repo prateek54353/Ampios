@@ -48,7 +48,7 @@ struct PlayerWidgetSnapshot: Codable, Equatable {
     var formatBadge: String? = nil
     var waveform: [UInt8]? = nil
     var palette: WidgetArtworkPalette? = nil
-    static let empty = Self(title: "SONORA", artist: "Open your music", isPlaying: false, songID: nil, hasArtwork: false)
+    static let empty = Self(title: "ampios", artist: "Open your music", isPlaying: false, songID: nil, hasArtwork: false)
     // Persisted by WidgetKit; retain the identifier for widgets already on the Home Screen.
     static let kind = "ErhuPlayerWidget"
     static let compactKind = "com.amp.widget.compact"
@@ -98,7 +98,7 @@ struct PlayerWidgetSnapshot: Codable, Equatable {
     }
     static func load() -> Self {
         guard let folder else {
-            return Self(title: "Widget unavailable", artist: "Check widget status in SONORA Settings", isPlaying: false, songID: nil, hasArtwork: false)
+            return Self(title: "Widget unavailable", artist: "Check widget status in ampios Settings", isPlaying: false, songID: nil, hasArtwork: false)
         }
         return read(in: folder) ?? .empty
     }

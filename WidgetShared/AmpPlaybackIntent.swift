@@ -11,7 +11,7 @@ enum AmpWidgetCommand: String, AppEnum {
 
 /// AudioPlaybackIntent executes in the containing audio app, without foregrounding its UI.
 struct AmpPlaybackIntent: AudioPlaybackIntent {
-    static var title: LocalizedStringResource = "Control SONORA"
+    static var title: LocalizedStringResource = "Control ampios"
     static var openAppWhenRun: Bool = false
     @Parameter(title: "Action") var command: AmpWidgetCommand
     init() { command = .toggle }
@@ -51,9 +51,9 @@ private enum PlaybackIntentError: LocalizedError {
     case restoreTimedOut, libraryUnavailable, noTrack
     var errorDescription: String? {
         switch self {
-        case .noTrack: "There is no saved track to control. Choose a song in SONORA first."
-        case .restoreTimedOut: "SONORA is still restoring playback. Try the control again."
-        case .libraryUnavailable: "SONORA couldn't open the saved library. Open SONORA to retry recovery."
+        case .noTrack: "There is no saved track to control. Choose a song in ampios first."
+        case .restoreTimedOut: "ampios is still restoring playback. Try the control again."
+        case .libraryUnavailable: "ampios couldn't open the saved library. Open ampios to retry recovery."
         }
     }
 }

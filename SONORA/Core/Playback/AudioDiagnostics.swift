@@ -150,7 +150,7 @@ enum DiagnosticsReport {
 
     static func build(_ snapshot: DiagnosticsSnapshot) -> String {
         var out = ReportBuilder()
-        out.append("SONORA audio details")
+        out.append("ampios audio details")
         out.section("Track")
         if let source = snapshot.source {
             out.line("Title", clean(source.title))

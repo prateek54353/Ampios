@@ -95,7 +95,7 @@ struct EqualizerView: View {
             importPresetPack(result)
         }
         .fileExporter(isPresented: $exportingPresetPack, document: exportDocument, contentType: .json,
-                      defaultFilename: "SONORA EQ Presets") { result in
+                      defaultFilename: "ampios EQ Presets") { result in
             if case .failure(let error) = result { showPresetPackMessage(error.localizedDescription) }
             exportDocument = nil
         }
@@ -315,7 +315,7 @@ struct EqualizerView: View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             Label(L("Automatic headroom"), systemImage: "waveform.path.ecg").font(.title3.weight(.semibold))
             HStack { Text(L("Preamp")); Spacer(); Text(formatGain(sound.automaticPreampDb)).monospacedDigit().foregroundStyle(palette.primary) }
-            Text(L("SONORA lowers preamp gain when EQ boosts could clip. It preserves your EQ curve and is separate from a peak limiter."))
+            Text(L("ampios lowers preamp gain when EQ boosts could clip. It preserves your EQ curve and is separate from a peak limiter."))
                 .font(.footnote).foregroundStyle(palette.onSurfaceVariant)
         }
         .padding(Spacing.lg)
@@ -410,7 +410,7 @@ struct EqualizerView: View {
             }
             let count = sound.importCustomPresets(presets)
             guard count > 0 else { throw PresetPackError.invalidCount }
-            showPresetPackMessage(L("Imported %d presets. SONORA keeps its automatic anti-clipping preamp.", count))
+            showPresetPackMessage(L("Imported %d presets. ampios keeps its automatic anti-clipping preamp.", count))
         } catch {
             showPresetPackMessage(error.localizedDescription)
         }

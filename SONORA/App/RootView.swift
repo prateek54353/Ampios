@@ -388,7 +388,7 @@ private struct RouterSheets: ViewModifier {
                 Button("Delete from device", role: .destructive) { actions.deleteFromDevice(song) }
                 Button("Cancel", role: .cancel) {}
             } message: { song in
-                Text("Permanently delete “\(song.title)” from SONORA's folder in Files, the library and playlists? This cannot be undone. Separate copies elsewhere are not deleted.")
+                Text("Permanently delete “\(song.title)” from ampios's folder in Files, the library and playlists? This cannot be undone. Separate copies elsewhere are not deleted.")
             }
             .sheet(item: Binding(get: { active ? router.songsForPlaylist.map(SongBatch.init) : nil }, set: { router.songsForPlaylist = $0?.songs })) { batch in
                 AddToPlaylistSheet(songs: batch.songs).preferredColorScheme(themeScheme)

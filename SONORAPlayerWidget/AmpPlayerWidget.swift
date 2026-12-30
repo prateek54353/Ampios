@@ -11,7 +11,7 @@ enum AmpWidgetStyle: String, AppEnum {
     ]
 }
 struct AmpWidgetConfiguration: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "SONORA widget"
+    static var title: LocalizedStringResource = "ampios widget"
     static var description = IntentDescription("Choose the appearance of this widget.")
     @Parameter(title: "Style", default: .artwork) var style: AmpWidgetStyle
 }
@@ -119,7 +119,7 @@ private struct PlayerWidgetView: View {
     private var hasArtwork: Bool { entry.artwork != nil }
     private var hasSong: Bool { entry.snapshot.songID != nil }
     private var title: String { hasSong ? entry.snapshot.title : "Your music, ready." }
-    private var artist: String { hasSong ? entry.snapshot.artist : "Open SONORA to choose a song" }
+    private var artist: String { hasSong ? entry.snapshot.artist : "Open ampios to choose a song" }
     private var artworkPalette: WidgetArtworkPalette { entry.snapshot.palette ?? .fallback }
     private var compactUsesLight: Bool { colorScheme == .light }
     private var activeTone: WidgetTonePalette {
@@ -503,7 +503,7 @@ private struct PlayerWidgetView: View {
     // MARK: - Reusable Controls & Visual Elements
 
     private func wordmark(size: CGFloat, opacity: Double) -> some View {
-        Text("SONORA")
+        Text("ampios")
             .font(.system(size: size, weight: .heavy))
             .tracking(-0.5)
             .foregroundStyle(primaryInk.opacity(opacity))
@@ -685,7 +685,7 @@ private struct PlayerWidgetView: View {
                     .fill(primaryInk.opacity(0.07))
                     .frame(width: side, height: side)
                     .overlay {
-                        Text("SONORA")
+                        Text("ampios")
                             .font(.system(size: max(side * 0.22, 11), weight: .heavy))
                             .tracking(-0.8)
                             .foregroundStyle(primaryInk.opacity(0.28))
@@ -752,7 +752,7 @@ private struct PlayerWidgetView: View {
         let watermark = (isLight ? Color.black : Color.white).opacity(0.068)
         return ZStack {
             base
-            Text("SONORA")
+            Text("ampios")
                 .font(.system(size: isSmall ? 54 : 86, weight: .heavy))
                 .tracking(-3)
                 .foregroundStyle(watermark)
@@ -821,8 +821,8 @@ struct AmpPlayerWidget: Widget {
         AppIntentConfiguration(kind: PlayerWidgetSnapshot.kind, intent: AmpWidgetConfiguration.self, provider: PlayerProvider()) {
             PlayerWidgetView(entry: $0)
         }
-        .configurationDisplayName("SONORA · Cover focus")
-        .description("Three artwork-adaptive styles. Previous, play/pause and next, without opening SONORA.")
+        .configurationDisplayName("ampios · Cover focus")
+        .description("Three artwork-adaptive styles. Previous, play/pause and next, without opening ampios.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
         .containerBackgroundRemovable(false)
@@ -834,7 +834,7 @@ struct AmpCompactWidget: Widget {
         StaticConfiguration(kind: PlayerWidgetSnapshot.compactKind, provider: FixedStylePlayerProvider(style: .compact)) {
             PlayerWidgetView(entry: $0)
         }
-        .configurationDisplayName("SONORA · Compact")
+        .configurationDisplayName("ampios · Compact")
         .description("Adaptive mini player with waveform progress and a frosted control dock.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
@@ -847,7 +847,7 @@ struct AmpImmersiveWidget: Widget {
         StaticConfiguration(kind: PlayerWidgetSnapshot.immersiveKind, provider: FixedStylePlayerProvider(style: .immersive)) {
             PlayerWidgetView(entry: $0)
         }
-        .configurationDisplayName("SONORA · Immersive")
+        .configurationDisplayName("ampios · Immersive")
         .description("Directional artwork bleed with smoked glass playback controls.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
@@ -859,10 +859,10 @@ struct AmpImmersiveWidget: Widget {
 struct AmpPlayerControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: PlayerWidgetSnapshot.controlKind) {
-            ControlWidgetButton(action: OpenAmpPlayerIntent()) { Label("SONORA", systemImage: "play.circle.fill") }
+            ControlWidgetButton(action: OpenAmpPlayerIntent()) { Label("ampios", systemImage: "play.circle.fill") }
         }
-        .displayName("Open SONORA")
-        .description("Open SONORA at the current song.")
+        .displayName("Open ampios")
+        .description("Open ampios at the current song.")
     }
 }
 

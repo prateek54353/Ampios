@@ -47,7 +47,7 @@ final class CompactSentenceEmbedder: TextEmbedder {
         case missingResources, invalidOutput
         var errorDescription: String? {
             switch self {
-            case .missingResources: "The offline search model is missing. Please reinstall SONORA."
+            case .missingResources: "The offline search model is missing. Please reinstall ampios."
             case .invalidOutput: "The offline search model couldn't read this description."
             }
         }

@@ -14,7 +14,7 @@ struct LastFMSettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Last.fm", systemImage: "waveform")
                         .font(.title2.weight(.semibold))
-                    Text("Scrobble the music you listen to in SONORA and share your listening activity with Last.fm.")
+                    Text("Scrobble the music you listen to in ampios and share your listening activity with Last.fm.")
                         .foregroundStyle(.secondary)
                 }
 
@@ -30,7 +30,7 @@ struct LastFMSettingsView: View {
                         } else {
                             Label("Not connected", systemImage: "circle.dashed")
                                 .foregroundStyle(.secondary)
-                            Text("Add your own API credentials, then authorize SONORA in your Last.fm account.")
+                            Text("Add your own API credentials, then authorize ampios in your Last.fm account.")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
@@ -44,7 +44,7 @@ struct LastFMSettingsView: View {
                             set: { lastFM.setScrobblingEnabled($0) }
                         ))
                         .disabled(!lastFM.isConnected)
-                        Text("When enabled, SONORA sends now-playing updates and scrobbles tracks you listen to. You can turn this off at any time.")
+                        Text("When enabled, ampios sends now-playing updates and scrobbles tracks you listen to. You can turn this off at any time.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -71,7 +71,7 @@ struct LastFMSettingsView: View {
                             } catch { message = error.localizedDescription }
                         }
                         .buttonStyle(.borderedProminent)
-                        Text("Create your own API application at last.fm/api/account/create. Last.fm currently requires Pro to create a new API key, but scrobbling and authorization remain available without an active Pro subscription after the key is created. These are API app credentials, not your Last.fm login. They are stored in iOS Keychain and are not included in SONORA's source code.")
+                        Text("Create your own API application at last.fm/api/account/create. Last.fm currently requires Pro to create a new API key, but scrobbling and authorization remain available without an active Pro subscription after the key is created. These are API app credentials, not your Last.fm login. They are stored in iOS Keychain and are not included in ampios's source code.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -86,7 +86,7 @@ struct LastFMSettingsView: View {
                                     let url = try await lastFM.beginAuthorization()
                                     openURL(url)
                                     isAuthorizing = true
-                                    message = "Approve SONORA on Last.fm, return here, then tap I've authorized SONORA."
+                                    message = "Approve ampios on Last.fm, return here, then tap I've authorized ampios."
                                 } catch { message = error.localizedDescription }
                             }
                         } label: {
@@ -94,7 +94,7 @@ struct LastFMSettingsView: View {
                         }
                         .disabled(!lastFM.hasCredentials || lastFM.isWorking)
 
-                        Button("I've authorized SONORA") {
+                        Button("I've authorized ampios") {
                             Task {
                                 do {
                                     try await lastFM.completeAuthorization()

@@ -571,6 +571,6 @@ struct SongSelectionBar: View {
         .alert("Delete \(countLabel(pendingDeletion.count, "song")) from device?", isPresented: $confirmsDeletion) {
             Button("Delete from device", role: .destructive) { selected.subtract(actions.deleteFromDevice(pendingDeletion)); pendingDeletion = [] }
             Button("Cancel", role: .cancel) { pendingDeletion = [] }
-        } message: { Text("This permanently removes the selected audio files from SONORA, Files, the library and playlists. It cannot be undone. Separate copies elsewhere are kept.") }
+        } message: { Text("This permanently removes the selected audio files from ampios, Files, the library and playlists. It cannot be undone. Separate copies elsewhere are kept.") }
     }
 }

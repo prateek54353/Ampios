@@ -35,8 +35,8 @@ enum TransferPage {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Send music directly from your computer to SONORA over local Wi-Fi.">
-<title>SONORA · Wi-Fi Transfer</title>
+<meta name="description" content="Send music directly from your computer to ampios over local Wi-Fi.">
+<title>ampios · Wi-Fi Transfer</title>
 <link rel="icon" type="image/png" href="/logo-light.png" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/png" href="/logo-dark.png" media="(prefers-color-scheme: dark)">
 <style>
@@ -449,16 +449,16 @@ footer.foot {
   <header class="hero">
     <picture>
       <source srcset="/logo-dark.png" media="(prefers-color-scheme: dark)">
-      <img class="brand-logo" src="/logo-light.png" alt="SONORA" width="72" height="72">
+      <img class="brand-logo" src="/logo-light.png" alt="ampios" width="72" height="72">
     </picture>
     <h1>Wi-Fi Transfer</h1>
-    <p class="sub">Send music from this computer straight to SONORA over local Wi-Fi. Nothing goes through the internet.</p>
+    <p class="sub">Send music from this computer straight to ampios over local Wi-Fi. Nothing goes through the internet.</p>
     <div id="connBadge" class="status-chip"><span class="dot"></span><span id="connText">Pairing required</span></div>
   </header>
 
   <section id="pairCard" class="card hidden">
     <div class="pair-wrap">
-      <p class="pair-title">Enter the 6-digit code shown in SONORA</p>
+      <p class="pair-title">Enter the 6-digit code shown in ampios</p>
       <p class="pair-hint">Open Settings → Wi-Fi Transfer on your iPhone to see your session code.</p>
       <div class="pair-controls">
         <input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off" aria-label="6-digit pairing code">
@@ -478,7 +478,7 @@ footer.foot {
         </svg>
       </div>
       <div class="drop-title">Drop music files or folders here</div>
-      <div class="muted">Saved directly to Files › On My iPhone › SONORA</div>
+      <div class="muted">Saved directly to Files › On My iPhone › ampios</div>
       <div class="formats" aria-label="Supported formats">
         <span>FLAC</span><span>ALAC / M4A</span><span>WAV</span><span>AIFF</span><span>MP3</span><span>AAC</span><span>OGG / OPUS</span>
       </div>
@@ -507,7 +507,7 @@ footer.foot {
   </section>
 
   <p id="fatal" class="msg-err"></p>
-  <footer class="foot">Keep SONORA open on your iPhone until the transfer completes.</footer>
+  <footer class="foot">Keep ampios open on your iPhone until the transfer completes.</footer>
 </main>
 <script>
 (function () {
