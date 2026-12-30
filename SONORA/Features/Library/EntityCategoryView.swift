@@ -86,6 +86,7 @@ struct EntityCategoryView: View {
                         isLoading: !loaded && precomputed == nil,
                         palette: palette,
                         artworkChangeVersion: ArtworkChangeBroker.shared.version,
+                        gridScope: category.rawValue,
                         scrollHandle: scrollHandle,
                         onSelect: { item in
                             remember()
@@ -274,6 +275,7 @@ struct EntityCategoryView: View {
                         subtitle: album.artist,
                         audioArtworkURL: albumCovers[album.id]?.url,
                         fileArtworkPath: nil,
+                        heroNavigationID: "album.\(album.id)",
                         circular: false,
                         monogram: nil,
                         placeholderSymbol: "square.stack"
@@ -294,6 +296,7 @@ struct EntityCategoryView: View {
                         subtitle: countLabel(artist.songCount, "song"),
                         audioArtworkURL: nil,
                         fileArtworkPath: artist.artworkPath.map(LibraryPaths.resolveImage),
+                        heroNavigationID: "artist.\(artist.id)",
                         circular: true,
                         monogram: letter,
                         placeholderSymbol: "person"
@@ -312,6 +315,7 @@ struct EntityCategoryView: View {
                         subtitle: countLabel(artist.songCount, "song"),
                         audioArtworkURL: nil,
                         fileArtworkPath: artist.artworkPath.map(LibraryPaths.resolveImage),
+                        heroNavigationID: "artist.\(artist.id)",
                         circular: true,
                         monogram: letter,
                         placeholderSymbol: "person"
@@ -329,6 +333,7 @@ struct EntityCategoryView: View {
                         subtitle: countLabel(playlist.songCount, "song"),
                         audioArtworkURL: nil,
                         fileArtworkPath: playlist.artworkPath.map(LibraryPaths.resolveImage),
+                        heroNavigationID: "playlist.\(playlist.id)",
                         circular: false,
                         monogram: nil,
                         placeholderSymbol: "music.note.list"
