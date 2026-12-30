@@ -6,17 +6,19 @@ import UIKit
 struct AnimatedArtworkVideoView: UIViewRepresentable {
     let url: URL
     let isPlaying: Bool
+    var videoGravity: AVLayerVideoGravity = .resizeAspectFill
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> PlayerLayerView {
         let view = PlayerLayerView()
-        view.playerLayer.videoGravity = .resizeAspectFill
+        view.playerLayer.videoGravity = videoGravity
         context.coordinator.update(url: url, isPlaying: isPlaying, layer: view.playerLayer)
         return view
     }
 
     func updateUIView(_ view: PlayerLayerView, context: Context) {
+        view.playerLayer.videoGravity = videoGravity
         context.coordinator.update(url: url, isPlaying: isPlaying, layer: view.playerLayer)
     }
 

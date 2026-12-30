@@ -288,14 +288,29 @@ struct NowPlayingView: View {
     @ViewBuilder
     private func animatedArtworkSurface(width: CGFloat, height: CGFloat) -> some View {
         if animatedArtworkEnabled, let url = animatedArtwork?.tallStreamURL {
-            // The 9:16 tall artwork is the complete Now Playing canvas.
-            // The title, waveform, transport and navigation controls render above it.
-            AnimatedArtworkVideoView(
-                url: url,
-                isPlaying: player.state.isPlaying && scenePhase == .active && !reduceMotion
-            )
-            .frame(width: width, height: height)
-            .clipped()
+            let coverHeight = min(height, width * (16.0 / 9.0))
+            let isPlaying = player.state.isPlaying && scenePhase == .active && !reduceMotion
+
+            ZStack(alignment: .top) {
+                // Extend the same artwork into the lower controls area. The blur and
+                // overscan hide the aspect-ratio boundary without adding a dark seam.
+                SongArtworkView(url: player.state.currentSong?.url, maxPixels: 800)
+                    .frame(width: width, height: height)
+                    .scaleEffect(1.08)
+                    .blur(radius: 26, opaque: true)
+                    .saturation(1.08)
+                    .opacity(0.72)
+
+                // Keep the source's 9:16 composition intact above the fill layer,
+                // matching the tall artwork treatment used by the Lock Screen.
+                AnimatedArtworkVideoView(
+                    url: url,
+                    isPlaying: isPlaying,
+                    videoGravity: .resizeAspect
+                )
+                .frame(width: width, height: coverHeight, alignment: .top)
+            }
+            .frame(width: width, height: height, alignment: .top)
             .accessibilityHidden(true)
         }
     }
