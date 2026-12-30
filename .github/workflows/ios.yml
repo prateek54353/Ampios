@@ -85,8 +85,8 @@ jobs:
         test -d dist/Payload/Amp.app/PlugIns/AmpPlayerWidget.appex
         test -d dist/Payload/Amp.app/Metadata.appintents
         test -d dist/Payload/Amp.app/PlugIns/AmpPlayerWidget.appex/Metadata.appintents
-        test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' dist/Payload/Amp.app/Info.plist)" = "SONORA"
-        test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' dist/Payload/Amp.app/PlugIns/AmpPlayerWidget.appex/Info.plist)" = "SONORA Player"
+        test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' dist/Payload/Amp.app/Info.plist)" = "ampios"
+        test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' dist/Payload/Amp.app/PlugIns/AmpPlayerWidget.appex/Info.plist)" = "ampios Player"
         # Carry the requested App Groups in both executables so a re-signer can
         # preserve/remap them. Ad-hoc signatures do not grant device permissions.
         app=dist/Payload/Amp.app
