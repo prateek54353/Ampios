@@ -1403,33 +1403,12 @@ final class PlayerController {
         animatedArtworkTask = Task { [weak self] in
             let result = await store.artwork(for: song)
             guard !Task.isCancelled, let self, self.state.currentSong?.id == song.id else { return }
-            // MediaPlayer's Lock Screen can time out while waiting for an HLS download and
-            // transcode. Materialize local clips before publishing animated artwork so its
-            // request handler can return immediately when the user expands the Lock Screen.
-            // Prepare both renditions in parallel. Tall is the preferred system
-            // artwork, but one failed export must not disable animated artwork
-            // completely when the other rendition is available.
-            async let squareVideo: URL? = {
-                guard let result, let streamURL = result.squareStreamURL else { return nil }
-                return streamURL.isFileURL
-                    ? streamURL
-                    : await store.localVideoFile(for: streamURL, artworkID: result.id + "|square", aspectRatio: 1)
-            }()
-            async let tallVideo: URL? = {
-                guard let result, let streamURL = result.tallStreamURL else { return nil }
-                return streamURL.isFileURL
-                    ? streamURL
-                    : await store.localVideoFile(for: streamURL, artworkID: result.id + "|tall", aspectRatio: 0.75)
-            }()
-            let resolvedSquareVideo = await squareVideo
-            let resolvedTallVideo = await tallVideo
-            guard !Task.isCancelled, self.state.currentSong?.id == song.id else { return }
+            // Publish the animated artwork immediately. Apple requests the preview and
+            // correctly-sized local video lazily from MPMediaItemAnimatedArtwork; waiting
+            // for both HLS exports here made the Lock Screen fall back to static artwork.
             self.animatedArtwork = result
-            // Keep both MediaPlayer slots animated even if only one rendition
-            // could be materialized. The tall rendition remains the preferred
-            // source wherever the system supports it.
-            self.animatedSquareVideoURL = resolvedSquareVideo ?? resolvedTallVideo
-            self.animatedTallVideoURL = resolvedTallVideo ?? resolvedSquareVideo
+            self.animatedSquareVideoURL = result?.squareStreamURL
+            self.animatedTallVideoURL = result?.tallStreamURL
             self.animatedArtworkTask = nil
             self.updateNowPlaying()
         }
@@ -1441,39 +1420,51 @@ final class PlayerController {
               let store = animatedArtworkStore else { return }
         let supported = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
 
-        // Prefer tall artwork. If one local rendition failed, reuse the other
-        // animated asset instead of silently falling back to a static cover.
         if supported.contains(MPNowPlayingInfoProperty1x1AnimatedArtwork),
-           let videoURL = animatedSquareVideoURL ?? animatedTallVideoURL {
+           let streamURL = animatedArtwork.squareStreamURL ?? animatedSquareVideoURL {
             let artworkID = animatedArtwork.id + "|square"
             info[MPNowPlayingInfoProperty1x1AnimatedArtwork] = MPMediaItemAnimatedArtwork(
                 artworkID: artworkID,
                 previewImageRequestHandler: { requestedSize in
                     await store.previewImage(
-                        for: videoURL,
+                        for: streamURL,
                         artworkID: artworkID,
                         aspectRatio: 1,
                         requestedSize: requestedSize
                     )
                 },
-                videoAssetFileURLRequestHandler: { _ in videoURL }
+                videoAssetFileURLRequestHandler: { _ in
+                    if streamURL.isFileURL { return streamURL }
+                    return await store.localVideoFile(
+                        for: streamURL,
+                        artworkID: artworkID,
+                        aspectRatio: 1
+                    )
+                }
             )
         }
 
         if supported.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork),
-           let videoURL = animatedTallVideoURL ?? animatedSquareVideoURL {
+           let streamURL = animatedArtwork.tallStreamURL ?? animatedTallVideoURL {
             let artworkID = animatedArtwork.id + "|tall"
             info[MPNowPlayingInfoProperty3x4AnimatedArtwork] = MPMediaItemAnimatedArtwork(
                 artworkID: artworkID,
                 previewImageRequestHandler: { requestedSize in
                     await store.previewImage(
-                        for: videoURL,
+                        for: streamURL,
                         artworkID: artworkID,
                         aspectRatio: 0.75,
                         requestedSize: requestedSize
                     )
                 },
-                videoAssetFileURLRequestHandler: { _ in videoURL }
+                videoAssetFileURLRequestHandler: { _ in
+                    if streamURL.isFileURL { return streamURL }
+                    return await store.localVideoFile(
+                        for: streamURL,
+                        artworkID: artworkID,
+                        aspectRatio: 0.75
+                    )
+                }
             )
         }
     }
