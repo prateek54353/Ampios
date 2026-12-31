@@ -131,7 +131,6 @@ struct AudioPipelineView: View {
             .init("Equalizer", eqState),
             .init("EQ Preset", preset),
             .init("Stage", stage),
-            .init("Sing", sound.settings.singMode.displayName),
             .init("Transition", transition),
             .init("Bit-Perfect", player.engine.bitPerfectEnabled ? "On" : "Off")
         ]
