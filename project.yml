@@ -64,7 +64,7 @@ targets:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: SONORATests
+      - path: AmpiosTests
         # VYBE discovery and its bundled encoder were retired together. Keep its
         # real-model benchmark source for the standalone probe, outside app tests.
         excludes: [Vybe/CompactSentenceEmbedderTests.swift]
@@ -77,7 +77,7 @@ targets:
   AmpInteractionTests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [SONORAInteractionTests]
+    sources: [AmpiosInteractionTests]
     dependencies:
       - target: Amp
     settings:
@@ -88,7 +88,7 @@ targets:
   AmpPlayerWidget:
     type: app-extension
     platform: iOS
-    sources: [SONORAPlayerWidget, WidgetShared]
+    sources: [AmpiosPlayerWidget, WidgetShared]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.prateek.ampios.playerwidget
