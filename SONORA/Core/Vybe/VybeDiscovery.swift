@@ -334,7 +334,7 @@ func tasteNeighbours(_ index: VybeIndexFile, live: [Int64: Int64], seeds: [Int64
     var centroid = [Float](repeating: 0, count: size)
     var total: Float = 0
     for (id, vector) in vectors.sorted(by: { $0.key < $1.key }) {
-        let weight = positive[id]!
+        guard let weight = positive[id] else { continue }
         var sum = 0.0
         for x in vector { sum += Double(x) * Double(x) }
         let norm = Float(sum.squareRoot())
