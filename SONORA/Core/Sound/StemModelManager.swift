@@ -4,26 +4,38 @@ import ZIPFoundation
 
 /// The downloadable on-device models used by Ampios' vocal and stem features.
 enum StemModelKind: String, CaseIterable, Codable, Hashable, Sendable {
+    case singLight
     case sing
     case stageSixStem
+    case singStemsHQ
 
     var displayName: String {
         switch self {
+        case .singLight:
+            return "Sing Lite"
         case .sing:
-            return "Sing"
+            return "Sing Studio"
         case .stageSixStem:
-            return "Stage 6-Stem Mixer"
+            return "Stage 6-Stem"
+        case .singStemsHQ:
+            return "Sing Stems HQ"
         }
     }
 
     var archiveFileName: String {
         switch self {
+        case .singLight:
+            return "sing-light.zip"
         case .sing:
-            return "sing-spotify-model.zip"
+            return "sing-studio.zip"
         case .stageSixStem:
             return "stage-htdemucs-6s-coreml.zip"
+        case .singStemsHQ:
+            return "sing-stems-hq.zip"
         }
     }
+
+    var isSingVariant: Bool { self != .stageSixStem }
 }
 
 struct StemModelMetadata: Equatable, Codable, Sendable {
@@ -35,34 +47,54 @@ struct StemModelMetadata: Equatable, Codable, Sendable {
     let fileName: String
     let purpose: String
     let outputs: [String]
+    let sourcePath: String?
 
-    /// The public model archives used by the first Ampios model-management pass.
-    /// The URLs intentionally point to the source repositories rather than a
-    /// bundled binary so the application remains small and the user controls
-    /// when large models are downloaded.
+    /// Chroma's public Core ML models. They are stored as compiled model
+    /// folders in a Hugging Face bucket and are downloaded file-by-file.
     static let catalog: [StemModelKind: StemModelMetadata] = [
+        .singLight: StemModelMetadata(
+            kind: .singLight,
+            displayName: "Sing Lite",
+            huggingFaceRepository: "nghiphaam/chroma-stuff",
+            archiveURL: URL(string: "https://huggingface.co/buckets/nghiphaam/chroma-stuff")!,
+            approximateSizeBytes: 78_600_000,
+            fileName: StemModelKind.singLight.archiveFileName,
+            purpose: "Fast vocal, drums and bass separation with lower battery use",
+            outputs: ["vocals", "drums", "bass"],
+            sourcePath: "SingLight/separator.mlmodelc"
+        ),
         .sing: StemModelMetadata(
             kind: .sing,
-            displayName: "Sing",
-            huggingFaceRepository: "ralphguu/spotify-sing-model",
-            // This repository does not publish a `main.zip` file. Sing is
-            // downloaded from the repository tree below and reconstructed in
-            // the app's model directory.
-            archiveURL: URL(string: "https://huggingface.co/ralphguu/spotify-sing-model")!,
-            approximateSizeBytes: 467 * 1_000_000,
+            displayName: "Sing Studio",
+            huggingFaceRepository: "nghiphaam/chroma-stuff",
+            archiveURL: URL(string: "https://huggingface.co/buckets/nghiphaam/chroma-stuff")!,
+            approximateSizeBytes: 489_000_000,
             fileName: StemModelKind.sing.archiveFileName,
-            purpose: "Vocal reduction and sing-along separation",
-            outputs: ["vocals", "accompaniment"]
+            purpose: "Highest-quality vocal separation",
+            outputs: ["vocals"],
+            sourcePath: "Sing/separator.mlmodelc"
         ),
         .stageSixStem: StemModelMetadata(
             kind: .stageSixStem,
-            displayName: "Stage 6-Stem Mixer",
-            huggingFaceRepository: "kurtzford/HTDemucs-CoreML-FP16",
-            archiveURL: URL(string: "https://huggingface.co/kurtzford/HTDemucs-CoreML-FP16/resolve/main/HTDemucs_CoreML_FP16.mlpackage.zip?download=true")!,
-            approximateSizeBytes: 150 * 1_000_000,
+            displayName: "Stage 6-Stem",
+            huggingFaceRepository: "nghiphaam/chroma-stuff",
+            archiveURL: URL(string: "https://huggingface.co/buckets/nghiphaam/chroma-stuff")!,
+            approximateSizeBytes: 158_000_000,
             fileName: StemModelKind.stageSixStem.archiveFileName,
-            purpose: "Six-stem separation for Stage placement and mixing",
-            outputs: ["drums", "bass", "vocals", "guitar", "piano", "other"]
+            purpose: "Neural Engine five-stem separation for Stage",
+            outputs: ["vocals", "drums", "bass", "guitar", "piano", "other"],
+            sourcePath: "SingSix/separator.mlmodelc"
+        ),
+        .singStemsHQ: StemModelMetadata(
+            kind: .singStemsHQ,
+            displayName: "Sing Stems HQ",
+            huggingFaceRepository: "nghiphaam/chroma-stuff",
+            archiveURL: URL(string: "https://huggingface.co/buckets/nghiphaam/chroma-stuff")!,
+            approximateSizeBytes: 21_400_000,
+            fileName: StemModelKind.singStemsHQ.archiveFileName,
+            purpose: "Compact experimental three-stem separator",
+            outputs: ["vocals", "drums", "bass"],
+            sourcePath: "SingStemsHQ/separator.mlmodelc"
         )
     ]
 
@@ -175,8 +207,8 @@ final class StemModelManager {
     /// fallback kernels instead of interrupting playback.
     func process(sourceURL: URL, configuration: StemProcessingConfiguration) async throws -> URL {
         guard configuration.needsSing || configuration.needsStage else { return sourceURL }
-        let singURL = configuration.needsSing ? installedModelURL(for: .sing) : nil
-        let stageURL = configuration.needsStage ? installedModelURL(for: .stageSixStem) : nil
+        let singURL = configuration.needsSing ? installedModelURL(for: configuration.singModel) : nil
+        let stageURL = configuration.needsStage ? installedModelURL(for: configuration.stageModel) : nil
         guard (!configuration.needsSing || singURL != nil),
               (!configuration.needsStage || stageURL != nil) else {
             throw StemModelRuntimeError.modelNotReady
@@ -276,8 +308,8 @@ final class StemModelManager {
         do {
             try fileManager.createDirectory(at: modelsDirectory, withIntermediateDirectories: true)
 
-            if kind == .sing {
-                try await downloadSingSnapshot(kind)
+            if metadata.sourcePath != nil {
+                try await downloadChromaModel(kind)
                 status[kind] = .installed
                 progress[kind] = 1
                 onModelAvailabilityChanged?()
@@ -289,12 +321,7 @@ final class StemModelManager {
                 try fileManager.removeItem(at: temporaryURL)
             }
 
-            // Resolve the Stage archive from the repository tree first. This
-            // avoids relying on a stale hard-coded file URL when the model
-            // repository changes its revision or LFS path.
-            let downloadURL = kind == .stageSixStem
-                ? ((try? await resolveStageArchiveURL(metadata)) ?? metadata.archiveURL)
-                : metadata.archiveURL
+            let downloadURL = metadata.archiveURL
             var request = URLRequest(url: downloadURL)
             request.httpMethod = "GET"
             request.timeoutInterval = 60 * 60
@@ -382,37 +409,22 @@ final class StemModelManager {
         activeDownloads[kind] = nil
     }
 
-    /// Downloads the five files that make up ralphguu/spotify-sing-model.
-    /// Hugging Face exposes repository snapshots as individual files; asking
-    /// for `resolve/main.zip` returns an error for this repository.
-    private func downloadSingSnapshot(_ kind: StemModelKind) async throws {
+    /// Downloads the compiled Core ML files from Chroma's bucket and rebuilds
+    /// the `.mlmodelc` directory locally.
+    private func downloadChromaModel(_ kind: StemModelKind) async throws {
         let metadata = metadata(for: kind)
-        let repository = metadata.huggingFaceRepository
-        let apiURL = URL(string: "https://huggingface.co/api/models/\(repository)/tree/main?recursive=true")!
-        var apiRequest = URLRequest(url: apiURL)
-        apiRequest.timeoutInterval = 120
-        apiRequest.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let (listingData, listingResponse) = try await URLSession.shared.data(for: apiRequest)
-        guard let listingHTTP = listingResponse as? HTTPURLResponse,
-              (200..<300).contains(listingHTTP.statusCode) else {
-            let statusCode = (listingResponse as? HTTPURLResponse)?.statusCode ?? 0
-            throw StemModelManagerError.invalidHTTPResponse(status: statusCode, url: apiURL.absoluteString)
+        guard let sourcePath = metadata.sourcePath else {
+            throw StemModelManagerError.modelBundleMissing
         }
-
-        let entries = try JSONDecoder().decode([HuggingFaceTreeEntry].self, from: listingData)
-        let requiredPaths = Set([
+        let repository = metadata.huggingFaceRepository
+        let requiredPaths = [
             "model.mil",
             "metadata.json",
             "coremldata.bin",
             "analytics/coremldata.bin",
             "weights/weight.bin"
-        ])
-        let files = entries.filter { $0.type == "file" && requiredPaths.contains($0.path) }
-        guard !files.isEmpty else { throw StemModelManagerError.modelBundleMissing }
-
-        let knownTotal = files.compactMap(\.size).reduce(0, +)
-        let total = knownTotal > 0 ? knownTotal : metadata.approximateSizeBytes
+        ]
+        let total = metadata.approximateSizeBytes
         expectedBytes[kind] = total
         downloadedBytes[kind] = 0
         progress[kind] = 0
@@ -423,10 +435,11 @@ final class StemModelManager {
         try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
 
         var receivedTotal: Int64 = 0
-        for entry in files {
+        for relativePath in requiredPaths {
             try Task.checkCancellation()
-            let encodedPath = entry.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? entry.path
-            let fileURL = URL(string: "https://huggingface.co/\(repository)/resolve/main/\(encodedPath)?download=true")!
+            let remotePath = "\(sourcePath)/\(relativePath)"
+            let encodedPath = remotePath.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? remotePath
+            let fileURL = URL(string: "https://huggingface.co/buckets/\(repository)/resolve/\(encodedPath)?download=true")!
             var request = URLRequest(url: fileURL)
             request.timeoutInterval = 60 * 60
             request.setValue("application/octet-stream, */*;q=0.1", forHTTPHeaderField: "Accept")
@@ -438,7 +451,7 @@ final class StemModelManager {
                 throw StemModelManagerError.invalidHTTPResponse(status: statusCode, url: fileURL.absoluteString)
             }
 
-            let outputURL = staging.appendingPathComponent(entry.path)
+            let outputURL = staging.appendingPathComponent(relativePath)
             try fileManager.createDirectory(at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             guard fileManager.createFile(atPath: outputURL.path, contents: nil) else {
                 throw StemModelManagerError.cannotCreateTemporaryFile
@@ -448,14 +461,12 @@ final class StemModelManager {
             defer { try? handle.close() }
             var buffer = [UInt8]()
             buffer.reserveCapacity(64 * 1024)
-            var receivedFile: Int64 = 0
 
             for try await byte in bytes {
                 try Task.checkCancellation()
                 buffer.append(byte)
                 if buffer.count >= 64 * 1024 {
                     try handle.write(contentsOf: Data(buffer))
-                    receivedFile += Int64(buffer.count)
                     receivedTotal += Int64(buffer.count)
                     buffer.removeAll(keepingCapacity: true)
                     updateProgress(kind: kind, received: receivedTotal, total: total)
@@ -463,15 +474,11 @@ final class StemModelManager {
             }
             if !buffer.isEmpty {
                 try handle.write(contentsOf: Data(buffer))
-                receivedFile += Int64(buffer.count)
                 receivedTotal += Int64(buffer.count)
             }
             try handle.synchronize()
             updateProgress(kind: kind, received: receivedTotal, total: total)
 
-            if let expected = entry.size, expected > 0, receivedFile != expected {
-                throw StemModelManagerError.incompleteDownload(expected: expected, received: receivedFile)
-            }
         }
 
         guard receivedTotal > 0, findModel(in: staging) != nil else {
@@ -484,27 +491,6 @@ final class StemModelManager {
         downloadedBytes[kind] = receivedTotal
         expectedBytes[kind] = max(total, receivedTotal)
         progress[kind] = 1
-    }
-
-    private func resolveStageArchiveURL(_ metadata: StemModelMetadata) async throws -> URL {
-        let apiURL = URL(string: "https://huggingface.co/api/models/\(metadata.huggingFaceRepository)/tree/main?recursive=true")!
-        var request = URLRequest(url: apiURL)
-        request.timeoutInterval = 120
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse,
-              (200..<300).contains(httpResponse.statusCode) else {
-            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
-            throw StemModelManagerError.invalidHTTPResponse(status: statusCode, url: apiURL.absoluteString)
-        }
-        let entries = try JSONDecoder().decode([HuggingFaceTreeEntry].self, from: data)
-        guard let archive = entries.first(where: {
-            $0.type == "file" && $0.path.lowercased().hasSuffix(".mlpackage.zip")
-        }) else {
-            throw StemModelManagerError.modelBundleMissing
-        }
-        let encodedPath = archive.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? archive.path
-        return URL(string: "https://huggingface.co/\(metadata.huggingFaceRepository)/resolve/main/\(encodedPath)?download=true")!
     }
 
     private func updateProgress(kind: StemModelKind, received: Int64, total: Int64) {
@@ -623,10 +609,4 @@ enum StemModelManagerError: LocalizedError, Equatable {
             return "The downloaded archive did not contain a Core ML model bundle."
         }
     }
-}
-
-private struct HuggingFaceTreeEntry: Decodable {
-    let path: String
-    let size: Int64?
-    let type: String?
 }
