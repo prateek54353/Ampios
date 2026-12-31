@@ -38,7 +38,7 @@ struct ArtistIdentityResolver {
 func chooseDisplayName(_ variants: [String: Int]) -> String {
     variants.sorted { a, b in
         a.value != b.value ? a.value > b.value : utf16Less(a.key, b.key)
-    }.first!.key
+    }.first?.key ?? ""
 }
 
 /// Explicitly approved manual identity evidence: each entry maps one exact credit text to one
