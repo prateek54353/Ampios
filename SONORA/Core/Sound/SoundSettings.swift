@@ -2,6 +2,23 @@ import Foundation
 
 enum EqualizerMode: String, CaseIterable, Codable { case parametric, smartGraphic }
 
+enum SingMode: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
+    case original
+    case singAlong
+    case vocalsOnly
+
+    var displayName: String {
+        switch self {
+        case .original: "Original"
+        case .singAlong: "Sing along"
+        case .vocalsOnly: "Vocals only"
+        }
+    }
+
+    var id: String { rawValue }
+    var title: String { displayName }
+}
+
 /// The equaliser's fixed layout (same as Android's CustomEqAudioProcessor).
 enum Equalizer {
     static let bandCount = 8
@@ -68,10 +85,12 @@ struct SoundSettings: Equatable, Codable {
     var graphicGains: [Float] = Array(repeating: 0, count: Equalizer.bandCount)
     var bassDb: Float = 0
     var trebleDb: Float = 0
+    var stage = StageSettings()
+    var singMode: SingMode = .original
 
     private enum CodingKeys: String, CodingKey {
         case isEqEnabled, bands, activeBandCount, selectedBandIndex, activePresetId, customPresets
-        case mode, graphicGains, bassDb, trebleDb
+        case mode, graphicGains, bassDb, trebleDb, stage, singMode
     }
 
     init() {}
@@ -88,6 +107,8 @@ struct SoundSettings: Equatable, Codable {
         graphicGains = try c.decodeIfPresent([Float].self, forKey: .graphicGains) ?? Array(repeating: 0, count: Equalizer.bandCount)
         bassDb = try c.decodeIfPresent(Float.self, forKey: .bassDb) ?? 0
         trebleDb = try c.decodeIfPresent(Float.self, forKey: .trebleDb) ?? 0
+        stage = (try? c.decodeIfPresent(StageSettings.self, forKey: .stage)) ?? StageSettings()
+        singMode = (try? c.decodeIfPresent(SingMode.self, forKey: .singMode)) ?? .original
     }
 
     var allPresets: [EqPreset] { EqPreset.defaults + customPresets }
@@ -116,6 +137,7 @@ struct SoundSettings: Equatable, Codable {
         out.graphicGains = graphicGains.count == count ? graphicGains.map { $0.clamped(Equalizer.minGainDb, Equalizer.maxGainDb) } : Array(repeating: 0, count: count)
         out.bassDb = bassDb.clamped(Equalizer.minToneDb, Equalizer.maxToneDb)
         out.trebleDb = trebleDb.clamped(Equalizer.minToneDb, Equalizer.maxToneDb)
+        out.stage = stage.repaired()
         out.activeBandCount = activeBandCount.clamped(Equalizer.minBandCount, count)
         out.selectedBandIndex = selectedBandIndex.clamped(0, out.activeBandCount - 1)
         let known = Set((EqPreset.defaults + customs).map(\.id))

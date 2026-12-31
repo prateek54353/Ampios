@@ -49,12 +49,16 @@ final class AudioEngine {
     var onConfigurationChange: (() -> Void)?
 
     let eqKernel = EqKernel()
+    let stageKernel = StageKernel()
+    let singKernel = SingKernel()
     let tap = AudioTap()
 
     private let engine = AVAudioEngine()
     private let filePreloader = AudioFilePreloader()
     private let mixer = AVAudioMixerNode()
     private var eqUnit: AVAudioUnit?
+    private var stageUnit: AVAudioUnit?
+    private var singUnit: AVAudioUnit?
     private let decks = [Deck(), Deck()]
     private var activeIndex = 0
     private struct PreviewSchedule {
@@ -83,8 +87,8 @@ final class AudioEngine {
     /// The PCM format the playing file is decoded to, before the app's processing.
     var decodedFormat: AVAudioFormat? { currentSegment(active)?.file.processingFormat }
     var isRunning: Bool { engine.isRunning }
-    /// Whether the equaliser and transition stages are in the graph (they are unless bypassed by Bit-Perfect or unavailable).
-    var hasProcessing: Bool { eqUnit != nil && !bitPerfectEnabled }
+    /// Whether app DSP is in the graph (it is bypassed by Bit-Perfect mode).
+    var hasProcessing: Bool { (eqUnit != nil || stageUnit != nil || singUnit != nil) && !bitPerfectEnabled }
     private(set) var bitPerfectEnabled = false
     private var requestedHardwareRate: Double = 0
     var other: Deck { decks[1 - activeIndex] }
@@ -121,6 +125,8 @@ final class AudioEngine {
 
     private func reconnectGraph() {
         engine.disconnectNodeOutput(mixer)
+        if let stageUnit { engine.disconnectNodeOutput(stageUnit) }
+        if let singUnit { engine.disconnectNodeOutput(singUnit) }
         if let eqUnit { engine.disconnectNodeOutput(eqUnit) }
         for (index, deck) in decks.enumerated() {
             engine.disconnectNodeOutput(deck.player)
@@ -138,6 +144,8 @@ final class AudioEngine {
         do {
             let eq = try await KernelAudioUnit.make(kernel: eqKernel)
             eqUnit = eq
+            stageUnit = try await KernelAudioUnit.make(kernel: stageKernel)
+            singUnit = try await KernelAudioUnit.make(kernel: singKernel)
             for deck in decks {
                 deck.stageUnit = try await KernelAudioUnit.make(kernel: deck.stage)
             }
@@ -145,6 +153,8 @@ final class AudioEngine {
             NSLog("amp: audio units unavailable, playing without DSP: \(error)")
         }
         engine.attach(mixer)
+        if let stageUnit { engine.attach(stageUnit) }
+        if let singUnit { engine.attach(singUnit) }
         if let eqUnit { engine.attach(eqUnit) }
         for deck in decks {
             engine.attach(deck.player)
@@ -174,9 +184,21 @@ final class AudioEngine {
         let nodeRate = engine.outputNode.outputFormat(forBus: 0).sampleRate
         let outputRate = bitPerfectEnabled && sessionRate > 0 ? sessionRate : (nodeRate > 0 ? nodeRate : (sessionRate > 0 ? sessionRate : 48_000))
         let format = AVAudioFormat(standardFormatWithSampleRate: outputRate, channels: 2)!
-        if let eqUnit, !bitPerfectEnabled {
-            engine.connect(mixer, to: eqUnit, format: format)
-            engine.connect(eqUnit, to: engine.mainMixerNode, format: format)
+        if !bitPerfectEnabled {
+            var upstream: AVAudioNode = mixer
+            if let stageUnit {
+                engine.connect(upstream, to: stageUnit, format: format)
+                upstream = stageUnit
+            }
+            if let singUnit {
+                engine.connect(upstream, to: singUnit, format: format)
+                upstream = singUnit
+            }
+            if let eqUnit {
+                engine.connect(upstream, to: eqUnit, format: format)
+                upstream = eqUnit
+            }
+            engine.connect(upstream, to: engine.mainMixerNode, format: format)
         } else {
             engine.connect(mixer, to: engine.mainMixerNode, format: format)
             if bitPerfectEnabled {

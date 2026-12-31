@@ -20,6 +20,7 @@ struct AmpApp: App {
                 .environment(services.router)
                 .environment(services.settings)
                 .environment(services.sound)
+                .environment(services.stemModels)
                 .environment(services.lyrics)
                 .environment(services.transfer)
                 .environment(services.fixTags)

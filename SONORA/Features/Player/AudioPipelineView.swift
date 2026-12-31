@@ -4,6 +4,7 @@ import SwiftUI
 struct AudioPipelineView: View {
     @Environment(PlayerController.self) private var player
     @Environment(SoundStore.self) private var sound
+    @Environment(StemModelManager.self) private var stemModels
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     @State private var output: OutputDiagnostics?
@@ -24,6 +25,20 @@ struct AudioPipelineView: View {
             Divider().overlay(palette.outline.opacity(0.35))
             ScrollView {
                 VStack(alignment: .leading, spacing: 25) {
+                    StageControlsView(
+                        isEnabled: Binding(
+                            get: { sound.settings.stage.enabled },
+                            set: { sound.setStageEnabled($0) }
+                        ),
+                        preset: Binding(
+                            get: { StageControlsView.RoomPreset(rawValue: sound.settings.stage.preset.rawValue) ?? .studio },
+                            set: { sound.setStagePreset(StagePreset(rawValue: $0.rawValue) ?? .studio) }
+                        ),
+                        singStatus: modelStatus(for: .sing),
+                        stemStatus: modelStatus(for: .stageSixStem),
+                        onDownloadSing: { stemModels.download(.sing) },
+                        onDownloadStem: { stemModels.download(.stageSixStem) }
+                    )
                     stage("Track Info", icon: "doc", rows: trackRows)
                     stage("Decoder", icon: "cpu", rows: decoderRows)
                     stage("Resampler", icon: "slider.horizontal.3", rows: resamplerRows)
@@ -122,11 +137,16 @@ struct AudioPipelineView: View {
         let preset = sound.settings.allPresets.first { $0.id == sound.settings.activePresetId }?.name
         let eqState = player.engine.bitPerfectEnabled ? "Bypassed (Bit-Perfect)" : eq.status.rawValue
         let transition = player.engine.bitPerfectEnabled ? "Bypassed" : (player.engine.isCrossfading ? "Crossfading" : "Unity")
+        let stage = player.engine.bitPerfectEnabled || !sound.settings.stage.enabled
+            ? "Off"
+            : sound.settings.stage.preset.displayName
         return [
             .init("PCM Format", pcmFormatText(player.engine.outputFormat)),
             .init("Sample Rate", player.engine.outputFormat.map { MediaFormats.sampleRateText(Int($0.sampleRate.rounded())) }),
             .init("Equalizer", eqState),
             .init("EQ Preset", preset),
+            .init("Stage", stage),
+            .init("Sing", sound.settings.singMode.displayName),
             .init("Transition", transition),
             .init("Bit-Perfect", player.engine.bitPerfectEnabled ? "On" : "Off")
         ]
@@ -145,6 +165,22 @@ struct AudioPipelineView: View {
             .init("Bluetooth", output.route.first(where: { $0.typeName.hasPrefix("Bluetooth") })?.typeName),
             .init("Spatial Audio", output.spatialAudio ? "On (system)" : "Off")
         ]
+    }
+
+    private func modelStatus(for kind: StemModelKind) -> StageControlsView.ModelStatus {
+        switch stemModels.status[kind] ?? .checking {
+        case .notInstalled:
+            let bytes = StemModelMetadata.metadata(for: kind).approximateSizeBytes
+            return .notDownloaded(size: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+        case .checking:
+            return .downloading(progress: nil)
+        case .downloading:
+            return .downloading(progress: stemModels.progress[kind])
+        case .installed:
+            return .ready
+        case .failed(let message):
+            return .failed(message: message)
+        }
     }
 
     private func stage(_ title: String, icon: String, rows: [PipelineDatum]) -> some View {

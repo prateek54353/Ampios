@@ -23,6 +23,7 @@ final class AppServices {
     let router: AppRouter
     let settings: AppSettings
     let sound: SoundStore
+    let stemModels: StemModelManager
     let lyrics: LyricsStore
     let transfer: WifiTransferStore
     let fixTags: FixTagsStore
@@ -47,7 +48,10 @@ final class AppServices {
         transitions = TransitionSettingsStore()
         animatedArtwork = AnimatedArtworkStore()
         lastFM = LastFMScrobbler()
-        player = PlayerController(database: database, transitions: transitions, settings: settings, animatedArtworkStore: animatedArtwork, lastFM: lastFM)
+        stemModels = StemModelManager()
+        player = PlayerController(database: database, transitions: transitions, settings: settings,
+                                  animatedArtworkStore: animatedArtwork, lastFM: lastFM,
+                                  stemModels: stemModels)
         let libraryRef = library
         player.continuousContinuation = { current, existingIds, shuffled in
             ContinuousPlayback.remaining(after: current, in: libraryRef.songs, facts: libraryRef.browseFacts,
@@ -56,7 +60,19 @@ final class AppServices {
         mixes = MixStore(database: database)
         actions = LibraryActions(database: database, player: player, mixes: mixes)
         search = SearchStore(library: library)
-        sound = SoundStore(kernel: player.engine.eqKernel)
+        sound = SoundStore(kernel: player.engine.eqKernel, stageKernel: player.engine.stageKernel, singKernel: player.engine.singKernel)
+        player.setStemModelConfiguration(StemProcessingConfiguration(singMode: sound.settings.singMode,
+                                                                       stage: sound.settings.stage))
+        sound.onAudioModelSettingsChanged = { [weak player, weak sound] in
+            guard let sound else { return }
+            player?.setStemModelConfiguration(StemProcessingConfiguration(singMode: sound.settings.singMode,
+                                                                           stage: sound.settings.stage))
+        }
+        stemModels.onModelAvailabilityChanged = { [weak player, weak sound] in
+            guard let player, let sound else { return }
+            player.setStemModelConfiguration(StemProcessingConfiguration(singMode: sound.settings.singMode,
+                                                                          stage: sound.settings.stage))
+        }
         lyrics = LyricsStore(database: database,
                              repository: OnlineLyricsRepository(providers: [LrclibProvider(), NetEaseLyricsProvider(), LyricsOvhProvider()],
                                  cache: FileOnlineLyricsCache(folder: LibraryPaths.cachesFolder.appending(path: "online-lyrics")),

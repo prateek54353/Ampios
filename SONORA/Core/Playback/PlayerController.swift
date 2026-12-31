@@ -14,7 +14,13 @@ final class PlayerController {
     private(set) var state = PlaybackState() {
         didSet {
             let id = state.currentSong?.id
-            if currentSongID != id { currentSongID = id }
+            if currentSongID != id {
+                currentSongID = id
+                if let entry = state.currentEntry,
+                   stemProcessingConfiguration.needsSing || stemProcessingConfiguration.needsStage {
+                    prepareStemAudio(for: entry)
+                }
+            }
         }
     }
     /// Isolated current song identity so song lists only invalidate when the playing track actually changes.
@@ -72,6 +78,7 @@ final class PlayerController {
     @ObservationIgnored private var wasPlayingBeforeInterruption = false
     @ObservationIgnored private var headphonePolicy = HeadphoneRoutePolicy()
     @ObservationIgnored private let settings: AppSettings?
+    @ObservationIgnored private let stemModels: StemModelManager?
     @ObservationIgnored private let animatedArtworkStore: AnimatedArtworkStore?
     @ObservationIgnored private let lastFM: LastFMScrobbler?
     @ObservationIgnored private var animatedArtwork: AnimatedArtwork?
@@ -94,6 +101,11 @@ final class PlayerController {
     @ObservationIgnored private var streamTimeControlObserver: NSKeyValueObservation?
     @ObservationIgnored private var streamFailureObserver: NSObjectProtocol?
     @ObservationIgnored private var wasStreamPlayingBeforeInterruption = false
+    @ObservationIgnored private var stemProcessingConfiguration = StemProcessingConfiguration(
+        singMode: .original, stage: StageSettings()
+    )
+    @ObservationIgnored private var processedAudioURLs: [String: URL] = [:]
+    @ObservationIgnored private var stemProcessingTask: Task<Void, Never>?
 
     func setSleepTimer(minutes: Int, playLastSongToEnd: Bool = false) {
         cancelSleepTimer()
@@ -174,11 +186,15 @@ final class PlayerController {
     /// The next track is queued gaplessly once this little of the current one remains.
     private static let gaplessLeadMs: Int64 = 8_000
 
-    init(database: LibraryDatabase, transitions: TransitionSettingsStore, settings: AppSettings? = nil, animatedArtworkStore: AnimatedArtworkStore? = nil, lastFM: LastFMScrobbler? = nil, persistence: JSONStore<PersistedPlaybackState>? = nil) {
+    init(database: LibraryDatabase, transitions: TransitionSettingsStore, settings: AppSettings? = nil,
+         animatedArtworkStore: AnimatedArtworkStore? = nil, lastFM: LastFMScrobbler? = nil,
+         stemModels: StemModelManager? = nil,
+         persistence: JSONStore<PersistedPlaybackState>? = nil) {
         self.persistence = persistence ?? JSONStore<PersistedPlaybackState>(name: "playback.json", debounce: .milliseconds(250))
         self.database = database
         self.transitions = transitions
         self.settings = settings
+        self.stemModels = stemModels
         self.animatedArtworkStore = animatedArtworkStore
         self.lastFM = lastFM
         if settings?.bitPerfectMode == true {
@@ -193,6 +209,53 @@ final class PlayerController {
         Task {
             // Restoring the queue and browsing the library do not need an audio output device.
             restorePersistedState()
+        }
+    }
+
+    /// Applies the current Sing/Stage selection and prepares a cached model
+    /// render for the current queue entry. The fallback kernels remain active
+    /// while the render is being prepared, so selecting a mode never pauses
+    /// audio just because a model is cold or unavailable.
+    func setStemModelConfiguration(_ configuration: StemProcessingConfiguration) {
+        stemProcessingConfiguration = configuration
+        stemProcessingTask?.cancel()
+        guard let entry = state.currentEntry else { return }
+        if !configuration.needsSing && !configuration.needsStage {
+            startCurrent(at: currentPositionMs(), playing: intendsToPlay, sameEntryRepeated: true)
+            return
+        }
+        prepareStemAudio(for: entry)
+    }
+
+    private func stemAudioKey(for entry: QueueEntry) -> String {
+        "\(entry.id.uuidString)|\(stemProcessingConfiguration.singMode.rawValue)|\(stemProcessingConfiguration.stage.preset.rawValue)|\(stemProcessingConfiguration.stage.enabled)"
+    }
+
+    private func processedURL(for entry: QueueEntry) -> URL? {
+        processedAudioURLs[stemAudioKey(for: entry)]
+    }
+
+    private func prepareStemAudio(for entry: QueueEntry) {
+        guard let stemModels, stemProcessingConfiguration.needsSing || stemProcessingConfiguration.needsStage else { return }
+        let configuration = stemProcessingConfiguration
+        let position = currentPositionMs()
+        let playing = intendsToPlay
+        let key = stemAudioKey(for: entry)
+        if processedAudioURLs[key] != nil { return }
+        stemProcessingTask?.cancel()
+        stemProcessingTask = Task { [weak self] in
+            do {
+                let url = try await stemModels.process(sourceURL: entry.song.url, configuration: configuration)
+                guard !Task.isCancelled, let self,
+                      self.state.currentEntry?.id == entry.id,
+                      self.stemProcessingConfiguration == configuration else { return }
+                self.processedAudioURLs[key] = url
+                self.startCurrent(at: position, playing: playing, sameEntryRepeated: true)
+            } catch {
+                // The real-time kernels continue to provide the feature when a
+                // model is missing, invalid, or still being downloaded.
+                NSLog("amp: stem render unavailable: \(error.localizedDescription)")
+            }
         }
     }
 
@@ -572,6 +635,7 @@ final class PlayerController {
         audioPreparation?.cancel(); audioPreparation = nil
         playbackError = nil
         guard let entry = state.currentEntry else { return }
+        let sourceURL = processedURL(for: entry) ?? entry.song.url
         preparingPlayIntent = playing
         if !playing && !engine.isReady {
             setPosition(positionMs)
@@ -580,7 +644,7 @@ final class PlayerController {
             playingChanged(false)
             return
         }
-        if DecodedAudioSource.requiresDecoder(entry.song.url), !DecodedAudioSource.isPrepared(entry.song.url) {
+        if DecodedAudioSource.requiresDecoder(sourceURL), !DecodedAudioSource.isPrepared(sourceURL) {
             // Keep the outgoing song audible until the incoming decoder is ready to blend.
             if !playing { engine.stopAll() }
             listening.onPlayingChanged(false, durationMs: state.durationMs)
@@ -591,7 +655,7 @@ final class PlayerController {
             updateNowPlaying()
             audioPreparation = Task {
                 let work = Task.detached(priority: .userInitiated) { () -> String? in
-                    do { try DecodedAudioSource.prepare(entry.song.url); return nil }
+                    do { try DecodedAudioSource.prepare(sourceURL); return nil }
                     catch { return error.localizedDescription }
                 }
                 let failure = await withTaskCancellationHandler(operation: { await work.value }, onCancel: { work.cancel() })
@@ -609,7 +673,7 @@ final class PlayerController {
         if playing && (!state.isPlaying || !engine.isRunning) { activateAudioSession() }
         do {
             let handoffSpec = transitions.config.global.manualSpec
-            try engine.play(entryId: entry.id, url: entry.song.url, positionMs: positionMs, startPlaying: playing,
+            try engine.play(entryId: entry.id, url: sourceURL, positionMs: positionMs, startPlaying: playing,
                             handoffSpec: handoffSpec)
             setPosition(positionMs)
             state.durationMs = entry.song.durationMs

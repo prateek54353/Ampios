@@ -8,12 +8,13 @@ enum PlayerLayoutMetrics {
     static let outerDiameterW: CGFloat = 0.11
     // Together with the diameters, these centres leave about 0.005 W between circles.
     static let transportCentresW: [CGFloat] = [0.192, 0.328, 0.5, 0.672, 0.808]
-    static let transportCentreH: CGFloat = 0.786
+    // Leaves a dedicated strip below the artist/album line for the Sing & Stage control.
+    static let transportCentreH: CGFloat = 0.80
     static let waveformHeightH: CGFloat = 0.165
     static let triangleWidthInCircle: CGFloat = 0.55
 
     static let secondaryCentresW: [CGFloat] = [0.12, 0.31, 0.5, 0.69, 0.88]
-    static let secondaryCentreH: CGFloat = 0.675
+    static let secondaryCentreH: CGFloat = 0.695
     static let secondaryIconW: CGFloat = 0.05
     static let heartIconW: CGFloat = 0.052
     static let shareHeightInWidth: CGFloat = 1.15

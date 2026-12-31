@@ -1,0 +1,54 @@
+import AudioToolbox
+import Foundation
+import os
+
+/// Lightweight fallback for Sing before the optional Core ML separator is downloaded.
+/// It uses the stereo centre/side relationship, which is useful for ordinary stereo
+/// masters and keeps the effect sample-synchronous and allocation-free.
+final class SingKernel: RenderKernel, @unchecked Sendable {
+    enum Mode: String, Sendable {
+        case original
+        case singAlong
+        case vocalsOnly
+    }
+
+    private let pending = OSAllocatedUnfairLock<Mode?>(initialState: .original)
+    private var mode: Mode = .original
+
+    func prepare(sampleRate: Double, channels: Int) {}
+
+    func apply(_ mode: Mode) {
+        pending.withLock { $0 = mode }
+    }
+
+    func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int, timestamp: UnsafePointer<AudioTimeStamp>) {
+        if let next = pending.withLockIfAvailable({ value -> Mode? in
+            defer { value = nil }
+            return value
+        }) ?? nil {
+            mode = next
+        }
+        guard mode != .original, frames > 0, buffers.count > 0,
+              let left = buffers[0].mData?.assumingMemoryBound(to: Float.self) else { return }
+        let right = (buffers.count > 1 ? buffers[1].mData : buffers[0].mData)?.assumingMemoryBound(to: Float.self)
+        guard let right else { return }
+
+        for frame in 0..<frames {
+            let l = left[frame]
+            let r = right[frame]
+            let mid = (l + r) * 0.5
+            let side = (l - r) * 0.5
+            switch mode {
+            case .original:
+                break
+            case .singAlong:
+                // Reduce centred vocals while preserving stereo instruments.
+                left[frame] = side
+                right[frame] = -side
+            case .vocalsOnly:
+                left[frame] = mid
+                right[frame] = mid
+            }
+        }
+    }
+}

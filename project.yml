@@ -20,6 +20,9 @@ packages:
   Vorbis:
     url: https://github.com/sbooth/vorbis-binary-xcframework
     revision: 842020eabcebe410e698c68545d6597b2d232e51
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation
+    from: 0.9.19
 targets:
   Amp:
     type: application
@@ -37,6 +40,8 @@ targets:
         product: opus
       - package: Vorbis
         product: vorbis
+      - package: ZIPFoundation
+        product: ZIPFoundation
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.prateek.ampios

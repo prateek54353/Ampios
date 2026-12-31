@@ -318,10 +318,6 @@ struct LyricsColors: Equatable {
     /// A card's diagonal body and its rim (see [LyricsPalette.cardGradient]).
     let cardGradient: [Color]
     let rim: Color
-    /// A restrained active-line surface. It is deliberately derived from the artwork accent so
-    /// the lyrics card feels part of the same Poweramp-style visual surface.
-    let activeLineFill: Color
-    let activeLineStroke: Color
 
     init(_ palette: LyricsPalette, scheme: ColorScheme? = nil) {
         let palette = scheme.map { palette.forScheme($0) } ?? palette
@@ -332,8 +328,6 @@ struct LyricsColors: Equatable {
         content = Color(argb: palette.content)
         secondary = Color(argb: palette.secondary)
         accent = Color(argb: palette.accent)
-        activeLineFill = Color(argb: palette.surface).opacity(0.56)
-        activeLineStroke = Color(argb: palette.accent).opacity(0.55)
     }
 }
 
