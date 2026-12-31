@@ -459,7 +459,6 @@ private struct NowPlayingSettingsView: View {
                     .padding(.horizontal, Spacing.lg)
                     .padding(.bottom, Spacing.lg)
             }
-            ModelDownloadSettingsSection()
             SettingsGroup(L("Size & style")) {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
                     Text("\(L("Waveform size")) · \(Int((waveformScale * 100).rounded()))%")
@@ -580,64 +579,6 @@ private struct NowPlayingSettingsView: View {
                 SettingsLink(L("Visualizer"), subtitle: L("Style and feel of the Now Playing visualizer"), icon: "waveform", page: .visualizer)
             }
         }.navigationTitle(L("Now Playing"))
-    }
-}
-
-private struct ModelDownloadSettingsSection: View {
-    @Environment(StemModelManager.self) private var models
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        let kind: StemModelKind = .sing
-        let metadata = StemModelMetadata.metadata(for: kind)
-        let currentStatus = models.status(for: kind)
-        return SettingsGroup(L("Sing")) {
-            Text(L("Download the single on-device Sing model. It stays available offline after installation."))
-                .font(.footnote)
-                .foregroundStyle(palette.onSurfaceVariant)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Spacing.lg)
-                .padding(.top, Spacing.lg)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: Spacing.md) {
-                    Image(systemName: "mic.fill")
-                        .font(.title3)
-                        .foregroundStyle(palette.primary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(metadata.displayName)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(palette.onSurface)
-                    Text("\(metadata.purpose) · \(ByteCountFormatter.string(fromByteCount: metadata.approximateSizeBytes, countStyle: .file))")
-                        .font(.caption)
-                        .foregroundStyle(palette.onSurfaceVariant)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 4)
-                switch currentStatus {
-                case .installed:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                case .downloading:
-                    ProgressView().controlSize(.small)
-                default:
-                    Button(L("Download")) { models.download(kind) }
-                        .buttonStyle(.borderedProminent).controlSize(.small)
-                }
-            }
-                if currentStatus.isDownloading {
-                    let downloaded = models.downloadedBytes[kind] ?? 0
-                    let expected = models.expectedBytes[kind] ?? metadata.approximateSizeBytes
-                    ProgressView(value: models.progress(for: kind))
-                    Text("\(ByteCountFormatter.string(fromByteCount: downloaded, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: expected, countStyle: .file)) · \(Int(Double(downloaded) / Double(max(expected, 1)) * 100))%")
-                    .font(.caption2)
-                    .foregroundStyle(palette.onSurfaceVariant)
-                }
-                if case .failed(let message) = currentStatus {
-                    Text(message).font(.caption2).foregroundStyle(.orange)
-                }
-            }
-            .padding(.horizontal, Spacing.lg)
-            .padding(.vertical, 12)
-        }
     }
 }
 
