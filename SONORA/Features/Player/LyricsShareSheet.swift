@@ -81,10 +81,7 @@ struct LyricsShareSheet: View {
         .task {
             artwork = await ArtworkLoader.shared.image(for: song.url, maxPixels: 1_600)
             if selected.isEmpty, !lines.isEmpty {
-                let current: Int = {
-                    guard case .synced(let timed) = lyrics else { return 0 }
-                    return max(0, timed.lineAt(positionMs))
-                }()
+                let current = max(0, lyrics?.lineAt(positionMs) ?? 0)
                 let start = min(current, max(lines.count - 1, 0))
                 selected = IndexSet(integersIn: start...min(start + 2, lines.count - 1))
             }
