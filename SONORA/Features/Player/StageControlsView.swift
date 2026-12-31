@@ -57,7 +57,7 @@ struct StageControlsView: View {
     enum ModelStatus: Equatable {
         case unavailable
         case notDownloaded(size: String)
-        case downloading(progress: Double?)
+        case downloading(progress: Double?, downloadedBytes: Int64, expectedBytes: Int64)
         case ready
         case failed(message: String)
 
@@ -85,7 +85,15 @@ struct StageControlsView: View {
             switch self {
             case .unavailable: "Model service is not configured"
             case .notDownloaded(let size): "On-device model · \(size)"
-            case .downloading: "Downloading on this device"
+            case let .downloading(_, downloadedBytes, expectedBytes):
+                let downloaded = ByteCountFormatter.string(fromByteCount: downloadedBytes, countStyle: .file)
+                let total = ByteCountFormatter.string(fromByteCount: max(expectedBytes, downloadedBytes), countStyle: .file)
+                guard expectedBytes > 0 else { return "Downloaded \(downloaded) / \(total)" }
+                let downloadedPercent = min(max(Int(Double(downloadedBytes) / Double(expectedBytes) * 100), 0), 100)
+                let remainingBytes = max(expectedBytes - downloadedBytes, 0)
+                let remaining = ByteCountFormatter.string(fromByteCount: remainingBytes, countStyle: .file)
+                let remainingPercent = max(100 - downloadedPercent, 0)
+                return "\(downloaded) / \(total) · \(downloadedPercent)% downloaded · \(remaining) left (\(remainingPercent)%)"
             case .ready: "Available offline"
             case .failed(let message): message
             }
@@ -283,7 +291,7 @@ struct StageControlsView: View {
                     .lineLimit(2)
             }
 
-            if case .downloading(let progress) = status, let progress, progress >= 0 {
+            if case .downloading(let progress, _, _) = status, let progress, progress >= 0 {
                 ProgressView(value: min(progress, 1))
                     .tint(.accentColor)
                     .accessibilityValue(Text("\(Int(min(progress, 1) * 100)) percent"))
@@ -340,7 +348,7 @@ private struct StageControlsPreview: View {
             preset: $preset,
             singMode: .constant(.original),
             singStatus: .notDownloaded(size: "490 MB"),
-            stemStatus: .downloading(progress: 0.46)
+            stemStatus: .downloading(progress: 0.46, downloadedBytes: 69_000_000, expectedBytes: 150_000_000)
         )
     }
 }
