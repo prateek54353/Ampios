@@ -31,7 +31,7 @@ struct StemModelMetadata: Equatable, Codable, Sendable {
             kind: .sing,
             displayName: "Sing",
             huggingFaceRepository: "prateek54353/SONORA",
-            archiveURL: URL(string: "https://github.com/prateek54353/SONORA/releases/download/models/ampios-sing-v1.mlmodelc.zip.zip")!,
+            archiveURL: URL(string: "https://github.com/prateek54353/SONORA/releases/download/models/ampios-sing-v1.mlmodelc.zip")!,
             approximateSizeBytes: 489_000_000,
             fileName: StemModelKind.sing.archiveFileName,
             purpose: "Highest-quality vocal separation",
