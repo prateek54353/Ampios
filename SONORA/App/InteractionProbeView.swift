@@ -258,3 +258,60 @@ private struct SongsInteractionProbe: View {
                             var tags = TagWriteRequest(); tags.title = title
                             try TagWriter.write(tags, to: url)
                         }
+                    }
+                }
+                do {
+                    for index in 0..<32 {
+                        let url = folder.appendingPathComponent(String(format: "Y scroll fixture %02d.m4a", index))
+                        if !FileManager.default.fileExists(atPath: url.path) {
+                            try FileManager.default.copyItem(at: folder.appendingPathComponent("History fixture one.m4a"), to: url)
+                            var tags = TagWriteRequest(); tags.title = String(format: "Y scroll fixture %02d", index)
+                            try TagWriter.write(tags, to: url)
+                        }
+                    }
+                    let url = folder.appendingPathComponent("ZZZ offscreen song.m4a")
+                    do {
+                        let file = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatAppleLossless,
+                            AVSampleRateKey: 44_100.0, AVNumberOfChannelsKey: 1, AVEncoderBitDepthHintKey: 16])
+                        for _ in 0..<120 { try file.write(from: buffer) }
+                    }
+                    var tags = TagWriteRequest(); tags.title = "ZZZ offscreen song"
+                    try TagWriter.write(tags, to: url)
+                    UserDefaults.standard.set(LibrarySort.title.rawValue, forKey: "library.songs.sort")
+                }
+                _ = try LibraryScanner(database: library.database).scan()
+                if !(try library.database.playlists()).contains(where: { $0.name == "Songs UI playlist" }) {
+                    _ = try library.database.createPlaylist(name: "Songs UI playlist")
+                }
+                library.reload()
+                guard library.songs.contains(where: { $0.title == "ZZZ offscreen song" }),
+                      library.songs.filter({ $0.title.hasPrefix("Y scroll fixture ") }).count == 32 else {
+                    failure = "Incomplete songs fixture after scan: \(library.songs.count) songs"
+                    return
+                }
+                if denseAlphabet, let song = library.songs.first(where: { $0.title == "ZZZ offscreen song" }) {
+                    player.playSongs([song])
+                    player.pause()
+                }
+                router.select(.library)
+                if showArtist, let artist = library.artists.first(where: { $0.name == "Fixture artist" }) {
+                    let image = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 700)).image { ctx in
+                        UIColor(red: 0.22, green: 0.30, blue: 0.42, alpha: 1).setFill()
+                        ctx.fill(CGRect(x: 0, y: 0, width: 600, height: 700))
+                        for row in 0..<14 {
+                            UIColor(white: row.isMultiple(of: 2) ? 0.8 : 0.3, alpha: 1).setFill()
+                            ctx.fill(CGRect(x: 180, y: row * 50, width: 240, height: 25))
+                        }
+                    }
+                    let photo = folder.appendingPathComponent("artist-motion.png")
+                    try image.pngData()!.write(to: photo)
+                    try library.database.setArtistArtwork(key: artist.artistKey, path: photo.path, source: "manual")
+                    library.reload()
+                    router.open(.artist(artist.id))
+                } else { router.open(.allSongs) }
+                ready = true
+            } catch { failure = error.localizedDescription }
+        }
+    }
+}
+#endif
