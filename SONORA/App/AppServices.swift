@@ -61,23 +61,14 @@ final class AppServices {
         actions = LibraryActions(database: database, player: player, mixes: mixes)
         search = SearchStore(library: library)
         sound = SoundStore(kernel: player.engine.eqKernel, stageKernel: player.engine.stageKernel, singKernel: player.engine.singKernel)
-        player.setStemModelConfiguration(StemProcessingConfiguration(singMode: sound.settings.singMode,
-                                                                       stage: sound.settings.stage,
-                                                                       singModel: sound.settings.singModel,
-                                                                       stageModel: sound.settings.stageModel))
+        player.setStemModelConfiguration(StemProcessingConfiguration(singLevel: sound.settings.singLevel))
         sound.onAudioModelSettingsChanged = { [weak player, weak sound] in
             guard let sound else { return }
-            player?.setStemModelConfiguration(StemProcessingConfiguration(singMode: sound.settings.singMode,
-                                                                           stage: sound.settings.stage,
-                                                                           singModel: sound.settings.singModel,
-                                                                           stageModel: sound.settings.stageModel))
+            player?.setStemModelConfiguration(StemProcessingConfiguration(singLevel: sound.settings.singLevel))
         }
         stemModels.onModelAvailabilityChanged = { [weak player, weak sound] in
             guard let player, let sound else { return }
-            player.setStemModelConfiguration(StemProcessingConfiguration(singMode: sound.settings.singMode,
-                                                                          stage: sound.settings.stage,
-                                                                          singModel: sound.settings.singModel,
-                                                                          stageModel: sound.settings.stageModel))
+            player.setStemModelConfiguration(StemProcessingConfiguration(singLevel: sound.settings.singLevel))
         }
         lyrics = LyricsStore(database: database,
                              repository: OnlineLyricsRepository(providers: [LrclibProvider(), NetEaseLyricsProvider(), LyricsOvhProvider()],
