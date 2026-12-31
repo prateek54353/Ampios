@@ -7,25 +7,17 @@ import Foundation
 /// The settings that determine a rendered model variant. Rendering is cached by
 /// this value, so changing a room or Sing mode never reuses the wrong audio.
 struct StemProcessingConfiguration: Hashable, Sendable {
-    let singMode: SingMode
-    let stage: StageSettings
-    let singModel: StemModelKind
-    let stageModel: StemModelKind
+    let singLevel: Float
 
-    init(
-        singMode: SingMode,
-        stage: StageSettings,
-        singModel: StemModelKind = .singLight,
-        stageModel: StemModelKind = .stageSixStem
-    ) {
-        self.singMode = singMode
-        self.stage = stage
-        self.singModel = singModel
-        self.stageModel = stageModel
+    init(singLevel: Float) {
+        self.singLevel = singLevel.clamped(-1, 1)
     }
 
-    var needsSing: Bool { singMode != .original }
-    var needsStage: Bool { stage.enabled }
+    init(singMode: SingMode) {
+        self.init(singLevel: singMode.level)
+    }
+
+    var needsSing: Bool { abs(singLevel) > 0.001 }
 }
 
 /// Offline Core ML renderer used by playback. Neural inference is deliberately
@@ -47,34 +39,23 @@ actor StemModelRuntime {
     }
 
     func render(sourceURL: URL, configuration: StemProcessingConfiguration,
-                singModelURL: URL?, stageModelURL: URL?) async throws -> URL {
-        guard configuration.needsSing || configuration.needsStage else { return sourceURL }
+                singModelURL: URL?, progress: (@Sendable (Double) async -> Void)? = nil) async throws -> URL {
+        guard configuration.needsSing else { return sourceURL }
 
-        let key = cacheKey(sourceURL: sourceURL, configuration: configuration,
-                           singModelURL: singModelURL, stageModelURL: stageModelURL)
+        let key = cacheKey(sourceURL: sourceURL, configuration: configuration, singModelURL: singModelURL)
         let destination = outputDirectory.appendingPathComponent(key).appendingPathExtension("caf")
-        if fileManager.fileExists(atPath: destination.path) { return destination }
+        if fileManager.fileExists(atPath: destination.path) {
+            if let progress { await progress(1) }
+            return destination
+        }
 
         var audio = try readStereo(sourceURL)
         guard audio.frameCount > 0 else { throw StemModelRuntimeError.invalidModel("empty audio") }
-        var didRender = false
-
-        if configuration.needsStage, let stageModelURL {
-            audio = try await renderStage(audio, settings: configuration.stage,
-                                          modelKind: configuration.stageModel,
-                                          modelURL: stageModelURL)
-            didRender = true
-        }
-
-        if configuration.needsSing, let singModelURL {
-            audio = try await renderSing(audio, mode: configuration.singMode,
-                                         modelKind: configuration.singModel,
-                                         modelURL: singModelURL)
-            didRender = true
-        }
-
-        guard didRender else { throw StemModelRuntimeError.modelNotReady }
+        guard let singModelURL else { throw StemModelRuntimeError.modelNotReady }
+        audio = try await renderSing(audio, level: configuration.singLevel,
+                                     modelURL: singModelURL, progress: progress)
         try writeStereo(audio, to: destination)
+        if let progress { await progress(1) }
         return destination
     }
 
@@ -105,83 +86,27 @@ actor StemModelRuntime {
         return Dictionary(uniqueKeysWithValues: outputs)
     }
 
-    private func renderStage(_ audio: StereoAudio, settings: StageSettings,
-                             modelKind: StemModelKind,
-                             modelURL: URL) async throws -> StereoAudio {
-        guard modelKind == .stageSixStem else {
-            throw StemModelRuntimeError.invalidModel("unsupported Stage model")
-        }
-        let model = try await loadModel(modelKind, at: modelURL)
-        let contract = try SpectralContract(for: modelKind)
-        defer { vDSP_destroy_fftsetup(contract.setup) }
-        var output = StereoAudio(frameCount: audio.frameCount, sampleRate: audio.sampleRate)
-        var offset = 0
-
-        while offset < audio.frameCount {
-            let count = min(contract.chunkFrames, audio.frameCount - offset)
-            let spectrum = try MLMultiArray(shape: [1 as NSNumber, NSNumber(value: contract.bins * 2), NSNumber(value: contract.frames), 2 as NSNumber], dataType: .float32)
-            fillSpectrum(spectrum, audio: audio, offset: offset, count: count,
-                         fftSize: contract.fftSize, hop: contract.hop, bins: contract.bins,
-                         frames: contract.frames, setup: contract.setup)
-            let outputs = try predictionOutputs(model: model, input: spectrum)
-            let names = ["vocals_spectrum", "drums_spectrum", "bass_spectrum", "guitar_spectrum", "piano_spectrum"]
-            let stems = names.compactMap { name -> [Float]? in
-                guard let array = outputs[name] else { return nil }
-                return inverseSpectrum(array, chunkFrames: contract.chunkFrames,
-                                       fftSize: contract.fftSize, hop: contract.hop,
-                                       bins: contract.bins, frames: contract.frames,
-                                       setup: contract.setup)
-            }
-            guard stems.count == names.count else {
-                throw StemModelRuntimeError.invalidModel("Stage model outputs are incomplete")
-            }
-            for frame in 0..<count {
-                var left: Float = 0
-                var right: Float = 0
-                var residualLeft = audio[0, offset + frame]
-                var residualRight = audio[1, offset + frame]
-                for (stem, audioStem) in stems.enumerated() {
-                    let gain = stemGain(stem, preset: settings.preset)
-                    let pan = stemPan(stem, width: settings.parameters.width)
-                    let leftPan = cos((pan + 1) * .pi / 4) * gain
-                    let rightPan = sin((pan + 1) * .pi / 4) * gain
-                    let sourceLeft = audioStem[frame]
-                    let sourceRight = audioStem[contract.chunkFrames + frame]
-                    left += sourceLeft * leftPan
-                    right += sourceRight * rightPan
-                    residualLeft -= sourceLeft
-                    residualRight -= sourceRight
-                }
-                let otherGain = stemGain(5, preset: settings.preset)
-                left += residualLeft * otherGain
-                right += residualRight * otherGain
-                output[0, offset + frame] = softClip(left * 0.82)
-                output[1, offset + frame] = softClip(right * 0.82)
-            }
-            offset += count
-        }
-        return output
-    }
-
-    private func renderSing(_ audio: StereoAudio, mode: SingMode,
-                            modelKind: StemModelKind,
-                            modelURL: URL) async throws -> StereoAudio {
-        let model = try await loadModel(modelKind, at: modelURL)
+    private func renderSing(_ audio: StereoAudio, level: Float, modelURL: URL,
+                            progress: (@Sendable (Double) async -> Void)?) async throws -> StereoAudio {
+        let model = try await loadModel(.sing, at: modelURL)
         let sampleRate = audio.sampleRate
-        let contract = try SpectralContract(for: modelKind)
+        let contract = try SpectralContract()
         defer { vDSP_destroy_fftsetup(contract.setup) }
 
         var output = StereoAudio(frameCount: audio.frameCount, sampleRate: sampleRate)
         var offset = 0
         while offset < audio.frameCount {
+            try Task.checkCancellation()
             let count = min(contract.chunkFrames, audio.frameCount - offset)
             let spectrum = try MLMultiArray(shape: [1 as NSNumber, NSNumber(value: contract.bins * 2), NSNumber(value: contract.frames), 2 as NSNumber], dataType: .float32)
             fillSpectrum(spectrum, audio: audio, offset: offset, count: count,
                          fftSize: contract.fftSize, hop: contract.hop, bins: contract.bins,
                          frames: contract.frames, setup: contract.setup)
             let outputs = try predictionOutputs(model: model, input: spectrum)
-            guard let vocals = outputs["vocals_spectrum"] ?? outputs.values.first else {
-                throw StemModelRuntimeError.invalidModel("missing vocals output")
+            // Never select by dictionary order: the Chroma model also exposes
+            // ad-lib/backing outputs, and order is not a stable contract.
+            guard let vocals = outputs["vocals_spectrum"] else {
+                throw StemModelRuntimeError.invalidModel("missing vocals_spectrum output")
             }
             let vocalAudio = inverseSpectrum(vocals, chunkFrames: contract.chunkFrames,
                                              fftSize: contract.fftSize, hop: contract.hop,
@@ -191,10 +116,14 @@ actor StemModelRuntime {
                 for channel in 0..<2 {
                     let vocal = vocalAudio[channel * contract.chunkFrames + frame]
                     let original = audio[channel, offset + frame]
-                    output[channel, offset + frame] = mode == .vocalsOnly ? vocal : original - vocal
+                    let instrumental = original - vocal
+                    output[channel, offset + frame] = level >= 0
+                        ? original * (1 - level) + vocal * level
+                        : original * (1 + level) + instrumental * -level
                 }
             }
             offset += count
+            if let progress { await progress(Double(offset) / Double(max(audio.frameCount, 1))) }
         }
         return output
     }
@@ -380,29 +309,14 @@ actor StemModelRuntime {
     }
 
     private func cacheKey(sourceURL: URL, configuration: StemProcessingConfiguration,
-                          singModelURL: URL?, stageModelURL: URL?) -> String {
-        let values = "\(sourceURL.path)|\(fileSize(sourceURL))|\(configuration.singMode.rawValue)|\(configuration.stage)|\(singModelURL?.path ?? "")|\(stageModelURL?.path ?? "")"
+                          singModelURL: URL?) -> String {
+        let values = "sing-v2|\(sourceURL.path)|\(fileSize(sourceURL))|\(configuration.singLevel)|\(singModelURL?.path ?? "")"
         return SHA256.hash(data: Data(values.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     private func fileSize(_ url: URL) -> Int64 {
         ((try? fileManager.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value ?? 0
     }
-
-    private func stemGain(_ stem: Int, preset: StagePreset) -> Float {
-        switch preset {
-        case .onStage: return [1.04, 0.98, 0.96, 1.12, 1.08, 0.96][stem]
-        case .studio: return [1, 1, 1, 1, 1, 1][stem]
-        default: return [0.98, 0.94, 0.96, 1.04, 1.02, 0.96][stem]
-        }
-    }
-
-    private func stemPan(_ stem: Int, width: Float) -> Float {
-        let positions: [Float] = [-0.18, -0.08, -0.42, 0.42, 0.28, 0]
-        return (positions[stem] * (width - 1) * 1.8).clamped(-0.85, 0.85)
-    }
-
-    private func softClip(_ value: Float) -> Float { value / (1 + abs(value)) }
 
     private func hann(_ count: Int) -> [Float] {
         var result = Array(repeating: Float(0), count: count)
@@ -431,29 +345,11 @@ private struct SpectralContract {
     let chunkFrames: Int
     let setup: FFTSetup
 
-    init(for kind: StemModelKind) throws {
-        switch kind {
-        case .sing:
-            fftSize = 2_048
-            hop = 441
-            bins = 1_025
-            frames = 201
-        case .singLight:
-            fftSize = 4_096
-            hop = 1_024
-            bins = 2_049
-            frames = 85
-        case .stageSixStem:
-            fftSize = 2_048
-            hop = 512
-            bins = 1_025
-            frames = 173
-        case .singStemsHQ:
-            fftSize = 4_096
-            hop = 1_024
-            bins = 2_049
-            frames = 88
-        }
+    init() throws {
+        fftSize = 2_048
+        hop = 441
+        bins = 1_025
+        frames = 201
         chunkFrames = frames * hop
         guard let setup = vDSP_create_fftsetup(vDSP_Length(log2(Double(fftSize))), FFTRadix(kFFTRadix2)) else {
             throw StemModelRuntimeError.invalidModel("FFT setup")
