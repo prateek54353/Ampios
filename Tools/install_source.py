@@ -16,7 +16,7 @@ from verify_flarestore_patch import macho
 REPO = "prateek54353/SONORA"
 BRANCH = "main"
 SOURCE_URL = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/source.json"
-ICON_URL = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/SONORA/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+ICON_URL = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/Ampios/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
 
 
 def inspect_ipa(path):
