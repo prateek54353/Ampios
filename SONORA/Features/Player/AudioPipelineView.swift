@@ -4,7 +4,6 @@ import SwiftUI
 struct AudioPipelineView: View {
     @Environment(PlayerController.self) private var player
     @Environment(SoundStore.self) private var sound
-    @Environment(StemModelManager.self) private var stemModels
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     @State private var output: OutputDiagnostics?
@@ -25,7 +24,6 @@ struct AudioPipelineView: View {
             Divider().overlay(palette.outline.opacity(0.35))
             ScrollView {
                 VStack(alignment: .leading, spacing: 25) {
-                    singModelSection
                     stage("Track Info", icon: "doc", rows: trackRows)
                     stage("Decoder", icon: "cpu", rows: decoderRows)
                     stage("Resampler", icon: "slider.horizontal.3", rows: resamplerRows)
@@ -152,53 +150,6 @@ struct AudioPipelineView: View {
             .init("Bluetooth", output.route.first(where: { $0.typeName.hasPrefix("Bluetooth") })?.typeName),
             .init("Spatial Audio", output.spatialAudio ? "On (system)" : "Off")
         ]
-    }
-
-    private var singModelSection: some View {
-        let kind: StemModelKind = .sing
-        let metadata = StemModelMetadata.metadata(for: kind)
-        let state = stemModels.status(for: kind)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Image(systemName: "mic.fill")
-                    .frame(width: 34, height: 34)
-                    .background(palette.background, in: Circle())
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Sing model").font(.title3.weight(.semibold))
-                    Text(metadata.purpose).font(.caption).foregroundStyle(palette.onSurfaceVariant)
-                }
-                Spacer()
-                switch state {
-                case .installed:
-                    Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                case .downloading:
-                    ProgressView(value: stemModels.progress(for: kind))
-                        .frame(width: 70)
-                default:
-                    Button("Download") { stemModels.download(kind) }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
-                }
-            }
-            if state.isDownloading {
-                let downloaded = stemModels.downloadedBytes[kind] ?? 0
-                let expected = stemModels.expectedBytes[kind] ?? metadata.approximateSizeBytes
-                let percent = expected > 0 ? Int(Double(downloaded) / Double(expected) * 100) : 0
-                Text("\(ByteCountFormatter.string(fromByteCount: downloaded, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: expected, countStyle: .file)) · \(percent)%")
-                    .font(.caption)
-                    .foregroundStyle(palette.onSurfaceVariant)
-            }
-            if case .failed(let message) = state {
-                Text(message).font(.caption).foregroundStyle(.orange)
-            }
-            if stemModels.isProcessing {
-                ProgressView(value: stemModels.processingProgress)
-                Text("Splitting vocals… \(Int(stemModels.processingProgress * 100))%")
-                    .font(.caption).foregroundStyle(palette.onSurfaceVariant)
-            }
-        }
-        .padding(16)
-        .background(palette.surfaceVariant, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func stage(_ title: String, icon: String, rows: [PipelineDatum]) -> some View {
