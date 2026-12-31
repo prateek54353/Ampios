@@ -219,6 +219,7 @@ final class PlayerController {
     func setStemModelConfiguration(_ configuration: StemProcessingConfiguration) {
         stemProcessingConfiguration = configuration
         stemProcessingTask?.cancel()
+        engine.setModelBackedProcessing(false)
         guard let entry = state.currentEntry else { return }
         if !configuration.needsSing && !configuration.needsStage {
             startCurrent(at: currentPositionMs(), playing: intendsToPlay, sameEntryRepeated: true)
@@ -250,6 +251,7 @@ final class PlayerController {
                       self.state.currentEntry?.id == entry.id,
                       self.stemProcessingConfiguration == configuration else { return }
                 self.processedAudioURLs[key] = url
+                self.engine.setModelBackedProcessing(true)
                 self.startCurrent(at: position, playing: playing, sameEntryRepeated: true)
             } catch {
                 // The real-time kernels continue to provide the feature when a
@@ -636,6 +638,7 @@ final class PlayerController {
         playbackError = nil
         guard let entry = state.currentEntry else { return }
         let sourceURL = processedURL(for: entry) ?? entry.song.url
+        engine.setModelBackedProcessing(processedURL(for: entry) != nil)
         preparingPlayIntent = playing
         if !playing && !engine.isReady {
             setPosition(positionMs)

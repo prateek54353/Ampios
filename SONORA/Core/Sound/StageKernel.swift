@@ -32,6 +32,7 @@ final class StageKernel: RenderKernel, @unchecked Sendable {
     }
 
     private let pending = OSAllocatedUnfairLock<RuntimeParameters?>(initialState: RuntimeParameters())
+    private let modelBypass = OSAllocatedUnfairLock<Bool>(initialState: false)
     private var parameters = RuntimeParameters()
     private var sampleRate: Double = 44_100
     private var delayLeft: [Float] = []
@@ -54,7 +55,12 @@ final class StageKernel: RenderKernel, @unchecked Sendable {
         pending.withLock { $0 = RuntimeParameters(settings) }
     }
 
+    func setModelBypass(_ enabled: Bool) {
+        modelBypass.withLock { $0 = enabled }
+    }
+
     func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int, timestamp: UnsafePointer<AudioTimeStamp>) {
+        if modelBypass.withLock({ $0 }) { return }
         if let next = pending.withLockIfAvailable({ value -> RuntimeParameters? in
             defer { value = nil }
             return value

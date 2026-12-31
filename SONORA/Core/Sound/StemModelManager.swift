@@ -174,7 +174,10 @@ final class StemModelManager {
         guard configuration.needsSing || configuration.needsStage else { return sourceURL }
         let singURL = configuration.needsSing ? installedModelURL(for: .sing) : nil
         let stageURL = configuration.needsStage ? installedModelURL(for: .stageSixStem) : nil
-        guard singURL != nil || stageURL != nil else { throw StemModelRuntimeError.modelNotReady }
+        guard (!configuration.needsSing || singURL != nil),
+              (!configuration.needsStage || stageURL != nil) else {
+            throw StemModelRuntimeError.modelNotReady
+        }
         return try await runtime.render(sourceURL: sourceURL, configuration: configuration,
                                         singModelURL: singURL, stageModelURL: stageURL)
     }

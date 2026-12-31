@@ -111,6 +111,14 @@ final class AudioEngine {
         if wasRunning { try? engine.start() }
     }
 
+    /// Bypasses the lightweight fallback kernels while a model-rendered file
+    /// is playing. The model result already contains the selected Sing/Stage
+    /// transform; applying both paths would process it twice.
+    func setModelBackedProcessing(_ enabled: Bool) {
+        stageKernel.setModelBypass(enabled)
+        singKernel.setModelBypass(enabled)
+    }
+
     private func applyPreferredHardwareSampleRate(_ sampleRate: Double) {
         guard bitPerfectEnabled, sampleRate > 0 else { return }
         if abs(requestedHardwareRate - sampleRate) < 1 { return }
