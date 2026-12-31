@@ -152,7 +152,8 @@ struct VolumeCurve: Equatable, Codable {
 
     func gainAt(_ t: Float) -> Float {
         let x = t.clamped(0, 1)
-        guard let after = points.firstIndex(where: { $0.t >= x }), after > 0 else { return points[0].gain }
+        guard let first = points.first else { return 0 }
+        guard let after = points.firstIndex(where: { $0.t >= x }), after > 0 else { return first.gain }
         let a = points[after - 1]
         let b = points[after]
         return a.gain + (b.gain - a.gain) * (x - a.t) / (b.t - a.t)
