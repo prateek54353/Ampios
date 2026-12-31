@@ -138,7 +138,7 @@ actor StemModelRuntime {
         var offset = 0
         while offset < audio.frameCount {
             let count = min(chunkFrames, audio.frameCount - offset)
-            let spectrum = try MLMultiArray(shape: [1, 2_050, frames, 2], dataType: .float32)
+            let spectrum = try MLMultiArray(shape: [1 as NSNumber, 2_050 as NSNumber, frames as NSNumber, 2 as NSNumber], dataType: .float32)
             fillSpectrum(spectrum, audio: audio, offset: offset, count: count,
                          fftSize: fftSize, hop: hop, bins: bins, frames: frames, setup: setup)
             let vocals = try prediction(model: model, input: spectrum)
@@ -313,12 +313,12 @@ actor StemModelRuntime {
     private func forwardFFT(_ samples: [Float], setup: FFTSetup) -> (real: [Float], imag: [Float]) {
         var real = samples
         var imag = Array(repeating: Float(0), count: samples.count)
-        transform(real: &real, imag: &imag, setup: setup, direction: FFT_FORWARD)
+        transform(real: &real, imag: &imag, setup: setup, direction: FFTDirection(FFT_FORWARD))
         return (real, imag)
     }
 
     private func inverseFFT(real: inout [Float], imag: inout [Float], setup: FFTSetup) {
-        transform(real: &real, imag: &imag, setup: setup, direction: FFT_INVERSE)
+        transform(real: &real, imag: &imag, setup: setup, direction: FFTDirection(FFT_INVERSE))
     }
 
     private func transform(real: inout [Float], imag: inout [Float], setup: FFTSetup,
@@ -362,7 +362,9 @@ actor StemModelRuntime {
 
     private func hann(_ count: Int) -> [Float] {
         var result = Array(repeating: Float(0), count: count)
-        vDSP_hann_window(vDSP_Length(count), &result, Int32(vDSP_HANN_NORM))
+        result.withUnsafeMutableBufferPointer { buffer in
+            vDSP_hann_window(buffer.baseAddress!, vDSP_Length(count), Int32(vDSP_HANN_NORM))
+        }
         return result
     }
 
