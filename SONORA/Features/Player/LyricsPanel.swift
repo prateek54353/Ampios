@@ -342,7 +342,6 @@ private struct LyricsPanelContent: View {
         return HStack {
             Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(palette.onSurface)
             Spacer()
-            SingLyricsControl(song: song)
             Button { showingShareSheet = true } label: {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 15, weight: .semibold))
@@ -391,7 +390,6 @@ private struct LyricsPanelContent: View {
         HStack {
             Text(origin(lyrics)).font(.caption.weight(.semibold)).foregroundStyle(palette.onSurfaceVariant).lineLimit(1)
             Spacer()
-            SingLyricsControl(song: song)
             Button { showingShareSheet = true } label: {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 15, weight: .semibold))
