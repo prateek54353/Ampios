@@ -1,4 +1,5 @@
 import AudioToolbox
+import AVFoundation
 import Foundation
 import os
 
@@ -40,10 +41,10 @@ final class SingKernel: RenderKernel, @unchecked Sendable {
         guard let right else { return }
 
         for frame in 0..<frames {
-            let l = left[frame]
-            let r = right[frame]
-            let mid = (l + r) * 0.5
-            let side = (l - r) * 0.5
+        let l: Swift.Float = left[frame]
+        let r: Swift.Float = right[frame]
+        let mid: Swift.Float = (l + r) * Swift.Float(0.5)
+        let side: Swift.Float = (l - r) * Swift.Float(0.5)
             switch mode {
             case .original:
                 break
