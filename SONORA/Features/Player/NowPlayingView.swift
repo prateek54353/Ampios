@@ -1390,8 +1390,6 @@ struct ExpandedLyrics: View {
 
                                 VStack(spacing: 10) {
                                     if let song = liveSong {
-                                        SingLyricsControl(song: song)
-                                            .environment(\.palette, palette)
                                         Button { showingLyricsShare = true } label: {
                                             Image(systemName: "square.and.arrow.up")
                                                 .font(.system(size: controlSize * 0.34, weight: .semibold))
