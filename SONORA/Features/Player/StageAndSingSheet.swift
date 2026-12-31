@@ -27,9 +27,17 @@ struct StageAndSingSheet: View {
             let bytes = models.metadata(for: kind).approximateSizeBytes
             return .notDownloaded(size: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
         case .checking:
-            return .downloading(progress: nil)
+            return .downloading(
+                progress: nil,
+                downloadedBytes: models.downloadedBytes[kind] ?? 0,
+                expectedBytes: models.expectedBytes[kind] ?? models.metadata(for: kind).approximateSizeBytes
+            )
         case .downloading:
-            return .downloading(progress: models.progress[kind])
+            return .downloading(
+                progress: models.progress[kind],
+                downloadedBytes: models.downloadedBytes[kind] ?? 0,
+                expectedBytes: models.expectedBytes[kind] ?? models.metadata(for: kind).approximateSizeBytes
+            )
         case .installed:
             return .ready
         case .failed(let message):
