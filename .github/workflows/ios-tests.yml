@@ -1,4 +1,4 @@
-name: iOS full validation
+name: Ampios iOS full validation
 on:
   workflow_dispatch:
     inputs:
@@ -68,7 +68,7 @@ jobs:
     - name: Compile app and both test bundles once
       id: simulator-build
       run: |
-        if ! xcodebuild build-for-testing -project SONORA.xcodeproj -scheme Amp -configuration Debug \
+        if ! xcodebuild build-for-testing -project Ampios.xcodeproj -scheme Amp -configuration Debug \
           -destination "id=$UI_SIMULATOR_ID" -derivedDataPath build/DerivedData \
           -clonedSourcePackagesDirPath build/SourcePackages CODE_SIGNING_ALLOWED=NO \
           > build/simulator-build.log 2>&1; then
@@ -106,23 +106,23 @@ jobs:
             testFullPlayerOpensClosesAndReopensWithReducedMotion \
             testLibraryAndPlayerNavigationShareScreenCoordinates \
             testSearchClearAndCloseAreTappableWithKeyboardVisible; do
-            selection+=("-only-testing:SONORAInteractionTests/LibraryInteractionTests/$test")
+            selection+=("-only-testing:AmpiosInteractionTests/LibraryInteractionTests/$test")
           done
         fi
         if [ "${{ inputs.scope }}" = "updates" ]; then
-          selection=(-only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryOffersUpdateAutomaticallyWithoutOpeningUpdates)
+          selection=(-only-testing:AmpiosInteractionTests/LibraryInteractionTests/testLibraryOffersUpdateAutomaticallyWithoutOpeningUpdates)
         fi
         if [ "${{ inputs.scope }}" = "search-ui" ] || [ "${{ inputs.scope }}" = "search-updates" ] || [ "${{ inputs.scope }}" = "search-updates-ui" ]; then
           selection=(
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testCategorySearchCollapsesHeaderAndRestoresIt
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testSearchClearAndCloseAreTappableWithKeyboardVisible
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testCategorySearchCollapsesHeaderAndRestoresIt
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testSearchClearAndCloseAreTappableWithKeyboardVisible
           )
           if [ "${{ inputs.scope }}" = "search-updates" ] || [ "${{ inputs.scope }}" = "search-updates-ui" ]; then
             selection+=(
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryOffersUpdateAutomaticallyWithoutOpeningUpdates
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testSongsFiltersSurviveNavigationUntilExplicitlyCleared
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testWhatsNewIsCompactAndOnlyShowsThisVersionsChanges
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testSolidColorCanBeSelectedAlongsideExistingBackgroundStyles
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testLibraryOffersUpdateAutomaticallyWithoutOpeningUpdates
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testSongsFiltersSurviveNavigationUntilExplicitlyCleared
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testWhatsNewIsCompactAndOnlyShowsThisVersionsChanges
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testSolidColorCanBeSelectedAlongsideExistingBackgroundStyles
             )
           fi
           xcrun simctl io "$UI_SIMULATOR_ID" recordVideo --codec=h264 build/search-interactions.mp4 > build/search-recording.log 2>&1 &
@@ -141,12 +141,12 @@ jobs:
           trap stop_recording EXIT
         fi
         if [ "${{ inputs.ui_focus }}" = "solid-color" ]; then
-          selection=(-only-testing:SONORAInteractionTests/LibraryInteractionTests/testSolidColorCanBeSelectedAlongsideExistingBackgroundStyles)
+          selection=(-only-testing:AmpiosInteractionTests/LibraryInteractionTests/testSolidColorCanBeSelectedAlongsideExistingBackgroundStyles)
         fi
         if [ "${{ inputs.scope }}" = "alphabet" ]; then
-          selection=(-only-testing:SONORAInteractionTests/LibraryInteractionTests/testFullAlphabetRailHasReadableSpacingAndClearsPlayerInBothThemes)
+          selection=(-only-testing:AmpiosInteractionTests/LibraryInteractionTests/testFullAlphabetRailHasReadableSpacingAndClearsPlayerInBothThemes)
         fi
-        if ! xcodebuild test-without-building -project SONORA.xcodeproj -scheme Amp -configuration Debug \
+        if ! xcodebuild test-without-building -project Ampios.xcodeproj -scheme Amp -configuration Debug \
           -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
           -destination "id=$UI_SIMULATOR_ID" -resultBundlePath build/InteractionResults.xcresult \
           CODE_SIGNING_ALLOWED=NO "${selection[@]}" -parallel-testing-enabled NO \
@@ -187,24 +187,24 @@ jobs:
         set -o pipefail
         selection=(-only-testing:AmpTests)
         if [ "${{ inputs.scope }}" = "alphabet" ]; then
-          selection=(-only-testing:SONORATests/LibraryCategoryTests -only-testing:SONORATests/LibraryBrowseTests)
+          selection=(-only-testing:AmpiosTests/LibraryCategoryTests -only-testing:AmpiosTests/LibraryBrowseTests)
         fi
         if [ "${{ inputs.scope }}" != "full" ]; then
           # BPM inference is untouched: AutoMix work was explicitly deferred.
-          selection+=(-skip-testing:SONORATests/TempoTests)
+          selection+=(-skip-testing:AmpiosTests/TempoTests)
         fi
         if [ "${{ inputs.scope }}" = "updates" ] || [ "${{ inputs.scope }}" = "search-updates" ]; then
-          selection=(-only-testing:SONORATests/ReleaseAndDiscoveryTests)
+          selection=(-only-testing:AmpiosTests/ReleaseAndDiscoveryTests)
           if [ "${{ inputs.scope }}" = "search-updates" ]; then
             selection+=(
-              -only-testing:SONORATests/PlaybackPresentationTests/testSolidColorBackgroundRoundTripsWithoutChangingOlderDefaults
-              -only-testing:SONORATests/PlayerRenderingTests/testSolidColorBackdropHasNoTextureOrVerticalGradient
-              -only-testing:SONORATests/PlayerRenderingTests/testSolidColorRemainsUniformDuringTrackPaletteTransition
-              -only-testing:SONORATests/PlayerRenderingTests/testSolidColorProvidesContrastForWhitePlayerText
+              -only-testing:AmpiosTests/PlaybackPresentationTests/testSolidColorBackgroundRoundTripsWithoutChangingOlderDefaults
+              -only-testing:AmpiosTests/PlayerRenderingTests/testSolidColorBackdropHasNoTextureOrVerticalGradient
+              -only-testing:AmpiosTests/PlayerRenderingTests/testSolidColorRemainsUniformDuringTrackPaletteTransition
+              -only-testing:AmpiosTests/PlayerRenderingTests/testSolidColorProvidesContrastForWhitePlayerText
             )
           fi
         fi
-        if ! xcodebuild test-without-building -project SONORA.xcodeproj -scheme Amp -configuration Debug -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
+        if ! xcodebuild test-without-building -project Ampios.xcodeproj -scheme Amp -configuration Debug -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
           -destination "id=$SIMULATOR_ID" -resultBundlePath build/TestResults.xcresult CODE_SIGNING_ALLOWED=NO "${selection[@]}" -parallel-testing-enabled NO \
           > build/tests.log 2>&1; then
           python3 - <<'PY'
