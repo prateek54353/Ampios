@@ -67,3 +67,5 @@ struct StageAndSingSheet: View {
     }
 
 }
+
+// Fast-build validation marker.
