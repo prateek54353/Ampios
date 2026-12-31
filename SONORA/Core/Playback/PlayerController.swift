@@ -17,7 +17,7 @@ final class PlayerController {
             if currentSongID != id {
                 currentSongID = id
                 if let entry = state.currentEntry,
-                   stemProcessingConfiguration.needsSing || stemProcessingConfiguration.needsStage {
+                   stemProcessingConfiguration.needsSing {
                     prepareStemAudio(for: entry)
                 }
             }
@@ -101,9 +101,7 @@ final class PlayerController {
     @ObservationIgnored private var streamTimeControlObserver: NSKeyValueObservation?
     @ObservationIgnored private var streamFailureObserver: NSObjectProtocol?
     @ObservationIgnored private var wasStreamPlayingBeforeInterruption = false
-    @ObservationIgnored private var stemProcessingConfiguration = StemProcessingConfiguration(
-        singMode: .original, stage: StageSettings()
-    )
+    @ObservationIgnored private var stemProcessingConfiguration = StemProcessingConfiguration(singLevel: 0)
     @ObservationIgnored private var processedAudioURLs: [String: URL] = [:]
     @ObservationIgnored private var stemProcessingTask: Task<Void, Never>?
 
@@ -212,7 +210,7 @@ final class PlayerController {
         }
     }
 
-    /// Applies the current Sing/Stage selection and prepares a cached model
+    /// Applies the current Sing mix and prepares a cached model
     /// render for the current queue entry. The fallback kernels remain active
     /// while the render is being prepared, so selecting a mode never pauses
     /// audio just because a model is cold or unavailable.
@@ -221,7 +219,7 @@ final class PlayerController {
         stemProcessingTask?.cancel()
         engine.setModelBackedProcessing(false)
         guard let entry = state.currentEntry else { return }
-        if !configuration.needsSing && !configuration.needsStage {
+        if !configuration.needsSing {
             startCurrent(at: currentPositionMs(), playing: intendsToPlay, sameEntryRepeated: true)
             return
         }
@@ -229,7 +227,7 @@ final class PlayerController {
     }
 
     private func stemAudioKey(for entry: QueueEntry) -> String {
-        "\(entry.id.uuidString)|\(stemProcessingConfiguration.singMode.rawValue)|\(stemProcessingConfiguration.singModel.rawValue)|\(stemProcessingConfiguration.stageModel.rawValue)|\(stemProcessingConfiguration.stage.preset.rawValue)|\(stemProcessingConfiguration.stage.enabled)"
+        "\(entry.id.uuidString)|\(stemProcessingConfiguration.singLevel)"
     }
 
     private func processedURL(for entry: QueueEntry) -> URL? {
@@ -237,7 +235,7 @@ final class PlayerController {
     }
 
     private func prepareStemAudio(for entry: QueueEntry) {
-        guard let stemModels, stemProcessingConfiguration.needsSing || stemProcessingConfiguration.needsStage else { return }
+        guard let stemModels, stemProcessingConfiguration.needsSing else { return }
         let configuration = stemProcessingConfiguration
         let position = currentPositionMs()
         let playing = intendsToPlay
