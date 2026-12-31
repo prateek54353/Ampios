@@ -229,7 +229,7 @@ final class PlayerController {
     }
 
     private func stemAudioKey(for entry: QueueEntry) -> String {
-        "\(entry.id.uuidString)|\(stemProcessingConfiguration.singMode.rawValue)|\(stemProcessingConfiguration.stage.preset.rawValue)|\(stemProcessingConfiguration.stage.enabled)"
+        "\(entry.id.uuidString)|\(stemProcessingConfiguration.singMode.rawValue)|\(stemProcessingConfiguration.singModel.rawValue)|\(stemProcessingConfiguration.stageModel.rawValue)|\(stemProcessingConfiguration.stage.preset.rawValue)|\(stemProcessingConfiguration.stage.enabled)"
     }
 
     private func processedURL(for entry: QueueEntry) -> URL? {
