@@ -50,7 +50,6 @@ final class AudioEngine {
 
     let eqKernel = EqKernel()
     let stageKernel = StageKernel()
-    let singKernel = SingKernel()
     let tap = AudioTap()
 
     private let engine = AVAudioEngine()
@@ -58,7 +57,6 @@ final class AudioEngine {
     private let mixer = AVAudioMixerNode()
     private var eqUnit: AVAudioUnit?
     private var stageUnit: AVAudioUnit?
-    private var singUnit: AVAudioUnit?
     private let decks = [Deck(), Deck()]
     private var activeIndex = 0
     private struct PreviewSchedule {
@@ -88,7 +86,7 @@ final class AudioEngine {
     var decodedFormat: AVAudioFormat? { currentSegment(active)?.file.processingFormat }
     var isRunning: Bool { engine.isRunning }
     /// Whether app DSP is in the graph (it is bypassed by Bit-Perfect mode).
-    var hasProcessing: Bool { (eqUnit != nil || stageUnit != nil || singUnit != nil) && !bitPerfectEnabled }
+    var hasProcessing: Bool { (eqUnit != nil || stageUnit != nil) && !bitPerfectEnabled }
     private(set) var bitPerfectEnabled = false
     private var requestedHardwareRate: Double = 0
     var other: Deck { decks[1 - activeIndex] }
@@ -111,14 +109,6 @@ final class AudioEngine {
         if wasRunning { try? engine.start() }
     }
 
-    /// Bypasses the lightweight fallback kernels while a model-rendered file
-    /// is playing. The model result already contains the selected Sing/Stage
-    /// transform; applying both paths would process it twice.
-    func setModelBackedProcessing(_ enabled: Bool) {
-        stageKernel.setModelBypass(enabled)
-        singKernel.setModelBypass(enabled)
-    }
-
     private func applyPreferredHardwareSampleRate(_ sampleRate: Double) {
         guard bitPerfectEnabled, sampleRate > 0 else { return }
         if abs(requestedHardwareRate - sampleRate) < 1 { return }
@@ -134,7 +124,6 @@ final class AudioEngine {
     private func reconnectGraph() {
         engine.disconnectNodeOutput(mixer)
         if let stageUnit { engine.disconnectNodeOutput(stageUnit) }
-        if let singUnit { engine.disconnectNodeOutput(singUnit) }
         if let eqUnit { engine.disconnectNodeOutput(eqUnit) }
         for (index, deck) in decks.enumerated() {
             engine.disconnectNodeOutput(deck.player)
@@ -153,7 +142,6 @@ final class AudioEngine {
             let eq = try await KernelAudioUnit.make(kernel: eqKernel)
             eqUnit = eq
             stageUnit = try await KernelAudioUnit.make(kernel: stageKernel)
-            singUnit = try await KernelAudioUnit.make(kernel: singKernel)
             for deck in decks {
                 deck.stageUnit = try await KernelAudioUnit.make(kernel: deck.stage)
             }
@@ -162,7 +150,6 @@ final class AudioEngine {
         }
         engine.attach(mixer)
         if let stageUnit { engine.attach(stageUnit) }
-        if let singUnit { engine.attach(singUnit) }
         if let eqUnit { engine.attach(eqUnit) }
         for deck in decks {
             engine.attach(deck.player)
@@ -197,10 +184,6 @@ final class AudioEngine {
             if let stageUnit {
                 engine.connect(upstream, to: stageUnit, format: format)
                 upstream = stageUnit
-            }
-            if let singUnit {
-                engine.connect(upstream, to: singUnit, format: format)
-                upstream = singUnit
             }
             if let eqUnit {
                 engine.connect(upstream, to: eqUnit, format: format)
