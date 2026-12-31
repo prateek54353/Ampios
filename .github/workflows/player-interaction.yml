@@ -1,4 +1,4 @@
-name: amp cover interaction verification
+name: Ampios cover interaction verification
 run-name: Player verification — ${{ inputs.scope || 'full-player' }} (${{ inputs.runner || 'macos-15-intel' }})
 'on':
   workflow_dispatch:
@@ -51,8 +51,8 @@ jobs:
         cache-suffix: simulator-debug
     - name: Parse native gesture and rendering test sources
       run: |
-        xcrun swiftc -frontend -parse SONORAInteractionTests/LibraryInteractionTests.swift
-        xcrun swiftc -frontend -parse SONORATests/Playback/PlayerRenderingTests.swift
+        xcrun swiftc -frontend -parse AmpiosInteractionTests/LibraryInteractionTests.swift
+        xcrun swiftc -frontend -parse AmpiosTests/Playback/PlayerRenderingTests.swift
     - name: Create the interaction simulator
       run: |
         newest_ios_runtime() {
@@ -78,7 +78,7 @@ jobs:
     - name: Compile app and both test bundles once
       id: simulator-build
       run: |
-        if ! xcodebuild build-for-testing -project SONORA.xcodeproj -scheme Amp -configuration Debug \
+        if ! xcodebuild build-for-testing -project Ampios.xcodeproj -scheme Amp -configuration Debug \
           -destination "id=$UI_SIMULATOR_ID" -derivedDataPath build/DerivedData \
           -clonedSourcePackagesDirPath build/SourcePackages CODE_SIGNING_ALLOWED=NO \
           > build/simulator-build.log 2>&1; then
@@ -93,23 +93,23 @@ jobs:
         defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
         open -a Simulator --args -CurrentDeviceUDID "$UI_SIMULATOR_ID"
         xcrun simctl bootstatus "$UI_SIMULATOR_ID" -b
-        if ! xcodebuild test-without-building -project SONORA.xcodeproj -scheme Amp -configuration Debug \
+        if ! xcodebuild test-without-building -project Ampios.xcodeproj -scheme Amp -configuration Debug \
           -destination "id=$UI_SIMULATOR_ID" -derivedDataPath build/DerivedData \
           -clonedSourcePackagesDirPath build/SourcePackages CODE_SIGNING_ALLOWED=NO \
-          -only-testing:SONORATests/PlayerButtonActionTests \
-          -only-testing:SONORATests/AppNavigationTests \
-          -only-testing:SONORATests/AppRebrandTests \
-          -only-testing:SONORATests/TransferCoreTests \
-          -only-testing:SONORATests/TransferRouterTests \
-          -only-testing:SONORATests/ForegroundTransferTests \
-          -only-testing:SONORATests/SongFileDetailsTests \
-          -only-testing:SONORATests/PlaybackSourceTests \
-          -only-testing:SONORATests/ReleaseAndDiscoveryTests \
-          -only-testing:SONORATests/LibrarySearchTests \
-          -only-testing:SONORATests/LibraryCategoryTests \
-          -only-testing:SONORATests/PlaybackPresentationTests \
-          -only-testing:SONORATests/AudioEngineTests/testManualTrackSwitchPreparesTheOtherDeckBeforeReleasingAudio \
-          -only-testing:SONORATests/AudioEngineTests/testConfiguredManualCrossfadeKeepsTheOutgoingDeckForItsDuration \
+          -only-testing:AmpiosTests/PlayerButtonActionTests \
+          -only-testing:AmpiosTests/AppNavigationTests \
+          -only-testing:AmpiosTests/AppRebrandTests \
+          -only-testing:AmpiosTests/TransferCoreTests \
+          -only-testing:AmpiosTests/TransferRouterTests \
+          -only-testing:AmpiosTests/ForegroundTransferTests \
+          -only-testing:AmpiosTests/SongFileDetailsTests \
+          -only-testing:AmpiosTests/PlaybackSourceTests \
+          -only-testing:AmpiosTests/ReleaseAndDiscoveryTests \
+          -only-testing:AmpiosTests/LibrarySearchTests \
+          -only-testing:AmpiosTests/LibraryCategoryTests \
+          -only-testing:AmpiosTests/PlaybackPresentationTests \
+          -only-testing:AmpiosTests/AudioEngineTests/testManualTrackSwitchPreparesTheOtherDeckBeforeReleasingAudio \
+          -only-testing:AmpiosTests/AudioEngineTests/testConfiguredManualCrossfadeKeepsTheOutgoingDeckForItsDuration \
           -parallel-testing-enabled NO \
           -retry-tests-on-failure -test-iterations 2 \
           -resultBundlePath build/PlayerButtonResults.xcresult > build/player-button-tests.log 2>&1; then
@@ -192,56 +192,56 @@ jobs:
         start_glass_recording
         if [ "${{ inputs.scope }}" = 'navigation-alignment-only' ]; then
           test_filters=(
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testGlassContactKeepsButtonActionsAndCancelsVerticalExit
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testNativeMenuSettingsWorksAfterWifiTransferWithoutSwitchingTabs
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testGlassContactKeepsButtonActionsAndCancelsVerticalExit
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testNativeMenuSettingsWorksAfterWifiTransferWithoutSwitchingTabs
           )
         elif [ "${{ inputs.scope }}" = 'artist-motion-only' ]; then
           test_filters=(
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testArtistPortraitScrollReturnsWithoutMovingNavigationOrBlockingActions
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testArtistPortraitScrollReturnsWithoutMovingNavigationOrBlockingActions
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
           )
         elif [ "${{ inputs.scope }}" = 'library-reveal-only' ]; then
           test_filters=(
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
           )
         elif [ "${{ inputs.scope }}" = 'library-editor-only' ]; then
           test_filters=(
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
           )
         elif [ "${{ inputs.scope }}" = 'library-only' ]; then
           test_filters=(
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testMiniPlayerScrubsAndSwipesWithoutOpeningThePlayer
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testCoverSwipesChangeTracksAndVerticalPullClosesPlayer
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testSongsHistoryPersistsAndSelectionAddsToPlaylistAndConfirmsDeletion
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testUnifiedNavigationKeepsSearchWhenToolsCloseAndAppReturns
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testMiniPlayerScrubsAndSwipesWithoutOpeningThePlayer
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testCoverSwipesChangeTracksAndVerticalPullClosesPlayer
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testSongsHistoryPersistsAndSelectionAddsToPlaylistAndConfirmsDeletion
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testUnifiedNavigationKeepsSearchWhenToolsCloseAndAppReturns
           )
         else
           test_filters=(
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testWaveformDragSeeksInBothDirectionsAndNewTrackStartsFresh
-            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testStaticWaveformUsesFullSongCoordinatesAndRestoresControls
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testWaveformDragSeeksInBothDirectionsAndNewTrackStartsFresh
+            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testStaticWaveformUsesFullSongCoordinatesAndRestoresControls
           )
           if [ "${{ inputs.scope }}" = 'full-player' ]; then
             test_filters+=(
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testMissingArtworkHasReadableTitleInLightAndDarkMode
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testIntroductionShowsSixFeaturePagesAndFinishes
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testGlassContactKeepsButtonActionsAndCancelsVerticalExit
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testNativeMenuSettingsWorksAfterWifiTransferWithoutSwitchingTabs
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testMiniPlayerScrubsAndSwipesWithoutOpeningThePlayer
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testCoverSwipesChangeTracksAndVerticalPullClosesPlayer
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLargeTransportChangesTracksAndSmallTransportSeeksWithinTheTrack
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testSongsHistoryPersistsAndSelectionAddsToPlaylistAndConfirmsDeletion
-              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testUnifiedNavigationKeepsSearchWhenToolsCloseAndAppReturns
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testMissingArtworkHasReadableTitleInLightAndDarkMode
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testIntroductionShowsSixFeaturePagesAndFinishes
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testLibraryAndPlayerNavigationShareScreenCoordinates
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testGlassContactKeepsButtonActionsAndCancelsVerticalExit
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testNativeMenuSettingsWorksAfterWifiTransferWithoutSwitchingTabs
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testPlayerTitleScrollsToAnOffscreenSong
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testMiniPlayerScrubsAndSwipesWithoutOpeningThePlayer
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testLibraryVisibilityPersistsAndPlayerTitleRevealsUnfilteredAllSongs
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testCoverSwipesChangeTracksAndVerticalPullClosesPlayer
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testLargeTransportChangesTracksAndSmallTransportSeeksWithinTheTrack
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testSongsHistoryPersistsAndSelectionAddsToPlaylistAndConfirmsDeletion
+              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testUnifiedNavigationKeepsSearchWhenToolsCloseAndAppReturns
             )
           fi
         fi
         run_interactions() {
-          xcodebuild test-without-building -project SONORA.xcodeproj -scheme Amp -configuration Debug \
+          xcodebuild test-without-building -project Ampios.xcodeproj -scheme Amp -configuration Debug \
           -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
           -destination "id=$UI_SIMULATOR_ID" -resultBundlePath build/InteractionResults.xcresult \
           CODE_SIGNING_ALLOWED=NO "${test_filters[@]}" \
@@ -293,11 +293,11 @@ jobs:
           xcrun simctl boot "$UI_SIMULATOR_ID"
           xcrun simctl bootstatus "$UI_SIMULATOR_ID" -b > build/unit-boot.log 2>&1
         fi
-        if ! xcodebuild test-without-building -project SONORA.xcodeproj -scheme Amp -configuration Debug \
+        if ! xcodebuild test-without-building -project Ampios.xcodeproj -scheme Amp -configuration Debug \
           -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
           -destination "id=$UI_SIMULATOR_ID" -resultBundlePath build/BlendResults.xcresult \
-          CODE_SIGNING_ALLOWED=NO -only-testing:SONORATests/PlayerRenderingTests \
-          -only-testing:SONORATests/CarouselMotionTests \
+          CODE_SIGNING_ALLOWED=NO -only-testing:AmpiosTests/PlayerRenderingTests \
+          -only-testing:AmpiosTests/CarouselMotionTests \
           -parallel-testing-enabled NO > build/blend-tests.log 2>&1; then
           python3 Tools/report_native_interactions.py build/blend-tests.log
           tail -n 35 build/blend-tests.log
