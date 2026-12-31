@@ -286,6 +286,9 @@ final class NativeEntityGridController<Header: View>: UICollectionViewController
         guard let cell = collectionView.dequeueReusableCell(withReuseIdentifier: Self.cellID, for: indexPath) as? NativeEntityTileCell else {
             return UICollectionViewCell()
         }
+        guard items.indices.contains(indexPath.item) else {
+            return cell
+        }
         cell.configure(item: items[indexPath.item], palette: palette, artworkChangeVersion: artworkChangeVersion,
                        typography: typography, heroNavigationNamespace: heroNavigationNamespace)
         return cell
