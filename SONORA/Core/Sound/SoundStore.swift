@@ -34,6 +34,14 @@ final class SoundStore {
 
     func setSingMode(_ mode: SingMode) { change { $0.singMode = mode } }
 
+    func setSingModel(_ model: StemModelKind) { change { $0.singModel = model } }
+
+    func setStageModel(_ model: StemModelKind) { change { $0.stageModel = model } }
+
+    func setSingHeatWarning(_ enabled: Bool) { change { $0.singHeatWarningEnabled = enabled } }
+
+    func setSingBatteryWarning(_ enabled: Bool) { change { $0.singBatteryWarningEnabled = enabled } }
+
     func setMode(_ mode: EqualizerMode) { change { $0.mode = mode } }
 
     func setGraphicBandGain(_ index: Int, _ gainDb: Float) {
