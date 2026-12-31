@@ -17,6 +17,20 @@ enum SingMode: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
 
     var id: String { rawValue }
     var title: String { displayName }
+
+    var level: Float {
+        switch self {
+        case .singAlong: -1
+        case .original: 0
+        case .vocalsOnly: 1
+        }
+    }
+
+    init(level: Float) {
+        if level <= -0.5 { self = .singAlong }
+        else if level >= 0.5 { self = .vocalsOnly }
+        else { self = .original }
+    }
 }
 
 /// The equaliser's fixed layout (same as Android's CustomEqAudioProcessor).
@@ -86,16 +100,17 @@ struct SoundSettings: Equatable, Codable {
     var bassDb: Float = 0
     var trebleDb: Float = 0
     var stage = StageSettings()
-    var singMode: SingMode = .original
-    var singModel: StemModelKind = .singLight
-    var stageModel: StemModelKind = .stageSixStem
-    var singHeatWarningEnabled = true
-    var singBatteryWarningEnabled = true
+    /// Continuous Apple Music-style Sing mix: -1 is instrumental, 0 is original, +1 is vocals only.
+    var singLevel: Float = 0
+
+    var singMode: SingMode {
+        get { SingMode(level: singLevel) }
+        set { singLevel = newValue.level }
+    }
 
     private enum CodingKeys: String, CodingKey {
         case isEqEnabled, bands, activeBandCount, selectedBandIndex, activePresetId, customPresets
-        case mode, graphicGains, bassDb, trebleDb, stage, singMode, singModel, stageModel
-        case singHeatWarningEnabled, singBatteryWarningEnabled
+        case mode, graphicGains, bassDb, trebleDb, stage, singMode, singLevel
     }
 
     init() {}
@@ -113,11 +128,13 @@ struct SoundSettings: Equatable, Codable {
         bassDb = try c.decodeIfPresent(Float.self, forKey: .bassDb) ?? 0
         trebleDb = try c.decodeIfPresent(Float.self, forKey: .trebleDb) ?? 0
         stage = (try? c.decodeIfPresent(StageSettings.self, forKey: .stage)) ?? StageSettings()
-        singMode = (try? c.decodeIfPresent(SingMode.self, forKey: .singMode)) ?? .original
-        singModel = (try? c.decodeIfPresent(StemModelKind.self, forKey: .singModel)) ?? .singLight
-        stageModel = (try? c.decodeIfPresent(StemModelKind.self, forKey: .stageModel)) ?? .stageSixStem
-        singHeatWarningEnabled = try c.decodeIfPresent(Bool.self, forKey: .singHeatWarningEnabled) ?? true
-        singBatteryWarningEnabled = try c.decodeIfPresent(Bool.self, forKey: .singBatteryWarningEnabled) ?? true
+        if let level = try? c.decode(Float.self, forKey: .singLevel) {
+            singLevel = level
+        } else if let mode = try? c.decode(SingMode.self, forKey: .singMode) {
+            singLevel = mode.level
+        } else {
+            singLevel = 0
+        }
     }
 
     var allPresets: [EqPreset] { EqPreset.defaults + customPresets }
@@ -146,6 +163,7 @@ struct SoundSettings: Equatable, Codable {
         out.graphicGains = graphicGains.count == count ? graphicGains.map { $0.clamped(Equalizer.minGainDb, Equalizer.maxGainDb) } : Array(repeating: 0, count: count)
         out.bassDb = bassDb.clamped(Equalizer.minToneDb, Equalizer.maxToneDb)
         out.trebleDb = trebleDb.clamped(Equalizer.minToneDb, Equalizer.maxToneDb)
+        out.singLevel = singLevel.clamped(-1, 1)
         out.stage = stage.repaired()
         out.activeBandCount = activeBandCount.clamped(Equalizer.minBandCount, count)
         out.selectedBandIndex = selectedBandIndex.clamped(0, out.activeBandCount - 1)
