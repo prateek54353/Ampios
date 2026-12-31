@@ -173,9 +173,17 @@ struct AudioPipelineView: View {
             let bytes = StemModelMetadata.metadata(for: kind).approximateSizeBytes
             return .notDownloaded(size: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
         case .checking:
-            return .downloading(progress: nil)
+            return .downloading(
+                progress: nil,
+                downloadedBytes: stemModels.downloadedBytes[kind] ?? 0,
+                expectedBytes: stemModels.expectedBytes[kind] ?? StemModelMetadata.metadata(for: kind).approximateSizeBytes
+            )
         case .downloading:
-            return .downloading(progress: stemModels.progress[kind])
+            return .downloading(
+                progress: stemModels.progress[kind],
+                downloadedBytes: stemModels.downloadedBytes[kind] ?? 0,
+                expectedBytes: stemModels.expectedBytes[kind] ?? StemModelMetadata.metadata(for: kind).approximateSizeBytes
+            )
         case .installed:
             return .ready
         case .failed(let message):
