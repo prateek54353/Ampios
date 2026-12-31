@@ -11,7 +11,7 @@ import math
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / 'SONORA/Core/Playback/SmartBlendAutoMix.swift'
+SOURCE = ROOT / 'Ampios/Core/Playback/SmartBlendAutoMix.swift'
 
 
 def curve(text, name):
