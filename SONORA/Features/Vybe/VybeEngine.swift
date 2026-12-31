@@ -190,7 +190,10 @@ actor VybeEngine {
                 let vector = try model.embed(text, role: .document)
                 embedSeconds += Date().timeIntervalSince(start)
                 embedded += 1
-                for song in group { batch.append(IndexedSong(songId: song.songId, textHash: wanted[song.songId]!, vector: vector)) }
+                for song in group {
+                    guard let textHash = wanted[song.songId] else { continue }
+                    batch.append(IndexedSong(songId: song.songId, textHash: textHash, vector: vector))
+                }
                 done += group.count
                 if batch.count >= Self.appendBatch {
                     try file.append(batch)
