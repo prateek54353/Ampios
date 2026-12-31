@@ -5,7 +5,10 @@ import json
 import struct
 from pathlib import Path
 
-assets = Path(__file__).resolve().parents[1] / 'SONORA' / 'Assets.xcassets'
+repo_root = Path(__file__).resolve().parents[1]
+assets = next((repo_root / name / 'Assets.xcassets' for name in ('Ampios', 'SONORA') if (repo_root / name / 'Assets.xcassets').is_dir()), None)
+if assets is None:
+    raise FileNotFoundError('Could not locate Ampios/Assets.xcassets')
 by_catalog = []
 for catalog in ['AppIcon.appiconset', 'SONORAMark.imageset']:
     root = assets / catalog
