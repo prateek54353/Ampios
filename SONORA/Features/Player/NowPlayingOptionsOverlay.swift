@@ -11,7 +11,6 @@ struct NowPlayingOptionsOverlay: View {
     let onQueue: () -> Void
     let onPlaylist: () -> Void
     let onVisualizer: () -> Void
-    let onStage: () -> Void
     let onInfoTags: () -> Void
     let onLyrics: () -> Void
     let onSleepTimer: () -> Void
@@ -193,7 +192,6 @@ struct NowPlayingOptionsOverlay: View {
                     actionItem(title: L("Lyrics"), icon: "quote.bubble", action: { runAndDismiss(onLyrics) })
                 }
                 HStack(spacing: 8) {
-                    actionItem(title: "Sing & Stage", icon: "dot.radiowaves.left.and.right", action: { runAndDismiss(onStage) })
                     actionItem(title: L("Info & tags"), icon: "info.circle", action: { runAndDismiss(onInfoTags) })
                 }
                 HStack(spacing: 8) {
