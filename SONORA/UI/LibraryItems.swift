@@ -198,7 +198,7 @@ struct TrackRow: View {
                         cancel: resetSwipe,
                         tap: { _ in onTap() }
                     )
-                )
+                }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(SongRowText.accessibilityLabel(song, includingFileDetails: showsFileDetails))
                 .accessibilityAddTraits(.isButton)
