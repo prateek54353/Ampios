@@ -22,11 +22,11 @@ jobs:
         cache-suffix: device-release
     - name: Test real file deletion boundaries
       run: |
-        xcrun swiftc Ampios/Core/Model/LibraryFileDeletion.swift Tools/Tests/LibraryFileDeletion/main.swift -o "$RUNNER_TEMP/amp-file-deletion-tests"
+        xcrun swiftc SONORA/Core/Model/LibraryFileDeletion.swift Tools/Tests/LibraryFileDeletion/main.swift -o "$RUNNER_TEMP/amp-file-deletion-tests"
         "$RUNNER_TEMP/amp-file-deletion-tests"
     - name: Test scrolling waveform interactions
       run: |
-        xcrun swiftc Ampios/Core/Playback/ScrollingWaveform.swift Tools/Tests/ScrollingWaveform/main.swift -o "$RUNNER_TEMP/amp-waveform-tests"
+        xcrun swiftc SONORA/Core/Playback/ScrollingWaveform.swift Tools/Tests/ScrollingWaveform/main.swift -o "$RUNNER_TEMP/amp-waveform-tests"
         "$RUNNER_TEMP/amp-waveform-tests"
     - name: Test widget storage and playback launches
       run: |
@@ -34,25 +34,25 @@ jobs:
         "$RUNNER_TEMP/amp-widget-tests"
     - name: Test cover transitions and rapid track changes
       run: |
-        xcrun swiftc Ampios/Core/Playback/ArtworkSlide.swift Tools/Tests/ArtworkSlide/main.swift -o "$RUNNER_TEMP/amp-artwork-tests"
+        xcrun swiftc SONORA/Core/Playback/ArtworkSlide.swift Tools/Tests/ArtworkSlide/main.swift -o "$RUNNER_TEMP/amp-artwork-tests"
         "$RUNNER_TEMP/amp-artwork-tests"
     - name: Test crossfade duration and static waveform seeking
       run: |
-        xcrun swiftc Ampios/Core/Playback/PlaybackPreferences.swift Tools/Tests/PlaybackPreferences/main.swift -o "$RUNNER_TEMP/amp-playback-preferences-tests"
+        xcrun swiftc SONORA/Core/Playback/PlaybackPreferences.swift Tools/Tests/PlaybackPreferences/main.swift -o "$RUNNER_TEMP/amp-playback-preferences-tests"
         "$RUNNER_TEMP/amp-playback-preferences-tests"
     - name: Test persistent search history and date filters
       run: |
-        xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library Ampios/Core/Settings/SearchHistoryStore.swift Ampios/Core/Library/SongAddedPeriod.swift Ampios/Core/Playback/QueueDeletionPlan.swift Tools/Tests/SearchHistory/main.swift -o "$RUNNER_TEMP/amp-history-tests"
+        xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library SONORA/Core/Settings/SearchHistoryStore.swift SONORA/Core/Library/SongAddedPeriod.swift SONORA/Core/Playback/QueueDeletionPlan.swift Tools/Tests/SearchHistory/main.swift -o "$RUNNER_TEMP/amp-history-tests"
         "$RUNNER_TEMP/amp-history-tests"
     - name: Test temporary audio sharing and cleanup
       run: |
-        xcrun swiftc Ampios/Core/Common/PreparedAudioShare.swift Tools/Tests/AudioShare/main.swift -o "$RUNNER_TEMP/amp-share-tests"
+        xcrun swiftc SONORA/Core/Common/PreparedAudioShare.swift Tools/Tests/AudioShare/main.swift -o "$RUNNER_TEMP/amp-share-tests"
         "$RUNNER_TEMP/amp-share-tests"
     - name: Test release detection against GitHub
       env:
         AMP_CI_GITHUB_TOKEN: ${{ github.token }}
       run: |
-        xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library Ampios/Core/Common/HTTPClient.swift Ampios/Core/Settings/ReleaseChecker.swift Tools/Tests/ReleaseChecker/main.swift -o "$RUNNER_TEMP/amp-release-tests"
+        xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library SONORA/Core/Common/HTTPClient.swift SONORA/Core/Settings/ReleaseChecker.swift Tools/Tests/ReleaseChecker/main.swift -o "$RUNNER_TEMP/amp-release-tests"
         "$RUNNER_TEMP/amp-release-tests"
     - name: Verify light and dark brand assets
       run: python3 Tools/verify_brand_assets.py
@@ -246,8 +246,8 @@ jobs:
     - without-animated-art
     - 'personal-build/**'
     paths:
-    - Ampios/**
-    - AmpiosPlayerWidget/**
+    - SONORA/**
+    - SONORAPlayerWidget/**
     - WidgetShared/**
     - Support/**
     - project.yml
@@ -265,8 +265,8 @@ jobs:
     - Tools/Tests/ScrollingWaveform/**
     - Tools/Tests/PlayerWidget/**
     - Tools/Tests/ArtworkSlide/**
-    - AmpiosInteractionTests/**
-    - AmpiosTests/Playback/PlayerRenderingTests.swift
+    - SONORAInteractionTests/**
+    - SONORATests/Playback/PlayerRenderingTests.swift
   workflow_dispatch:
     inputs:
       artifact_run:
