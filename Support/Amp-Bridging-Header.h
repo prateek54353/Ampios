@@ -1,1 +1,1 @@
-#import "../SONORA/Core/Playback/OggNativeDecoder.h"
+#import "../Ampios/Core/Playback/OggNativeDecoder.h"
