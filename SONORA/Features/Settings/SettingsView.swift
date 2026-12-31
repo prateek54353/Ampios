@@ -1980,3 +1980,4 @@ struct PlaybackSettingsView: View {
         .frame(width: 36, height: 36)
     }
 }
+
