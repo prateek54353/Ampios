@@ -584,74 +584,25 @@ private struct NowPlayingSettingsView: View {
 }
 
 private struct ModelDownloadSettingsSection: View {
-    @Environment(SoundStore.self) private var sound
     @Environment(StemModelManager.self) private var models
     @Environment(\.palette) private var palette
 
-    private let singModels: [StemModelKind] = [.singLight, .sing, .singStemsHQ]
-    private let stageModels: [StemModelKind] = [.stageSixStem]
-
     var body: some View {
-        SettingsGroup(L("Sing & Stage models")) {
-            Text(L("Choose which on-device model Ampios uses. Models are downloaded only when you tap Download and remain available offline."))
+        let kind: StemModelKind = .sing
+        let metadata = StemModelMetadata.metadata(for: kind)
+        let currentStatus = models.status(for: kind)
+        return SettingsGroup(L("Sing")) {
+            Text(L("Download the single on-device Sing model. It stays available offline after installation."))
                 .font(.footnote)
                 .foregroundStyle(palette.onSurfaceVariant)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Spacing.lg)
                 .padding(.top, Spacing.lg)
-
-            Text(L("Sing model"))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(palette.onSurface)
-                .padding(.horizontal, Spacing.lg)
-                .padding(.top, Spacing.sm)
-            ForEach(singModels, id: \.self) { kind in
-                modelRow(kind, selected: sound.settings.singModel == kind) {
-                    sound.setSingModel(kind)
-                }
-            }
-
-            Divider().padding(.leading, Spacing.lg)
-            Text(L("Stage model"))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(palette.onSurface)
-                .padding(.horizontal, Spacing.lg)
-                .padding(.top, Spacing.sm)
-            ForEach(stageModels, id: \.self) { kind in
-                modelRow(kind, selected: sound.settings.stageModel == kind) {
-                    sound.setStageModel(kind)
-                }
-            }
-
-            Divider().padding(.leading, Spacing.lg)
-            Toggle(L("Warn about heat during Sing processing"), isOn: Binding(
-                get: { sound.settings.singHeatWarningEnabled },
-                set: { sound.setSingHeatWarning($0) }
-            ))
-            .padding(.horizontal, Spacing.lg)
-            .padding(.vertical, 12)
-            Divider().padding(.leading, Spacing.lg)
-            Toggle(L("Warn about battery drain during Sing processing"), isOn: Binding(
-                get: { sound.settings.singBatteryWarningEnabled },
-                set: { sound.setSingBatteryWarning($0) }
-            ))
-            .padding(.horizontal, Spacing.lg)
-            .padding(.vertical, 12)
-        }
-    }
-
-    private func modelRow(_ kind: StemModelKind, selected: Bool, select: @escaping () -> Void) -> some View {
-        let metadata = StemModelMetadata.metadata(for: kind)
-        let currentStatus = models.status[kind] ?? .notInstalled
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: Spacing.md) {
-                Button(action: select) {
-                    Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: Spacing.md) {
+                    Image(systemName: "mic.fill")
                         .font(.title3)
-                        .foregroundStyle(selected ? palette.primary : palette.onSurfaceVariant)
-                }
-                .buttonStyle(.plain)
-
+                        .foregroundStyle(palette.primary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(metadata.displayName)
                         .font(.body.weight(.semibold))
@@ -662,51 +613,30 @@ private struct ModelDownloadSettingsSection: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
-                modelAction(kind, status: currentStatus)
+                switch currentStatus {
+                case .installed:
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                case .downloading:
+                    ProgressView().controlSize(.small)
+                default:
+                    Button(L("Download")) { models.download(kind) }
+                        .buttonStyle(.borderedProminent).controlSize(.small)
+                }
             }
-            modelProgress(kind, status: currentStatus)
-        }
-        .padding(.horizontal, Spacing.lg)
-        .padding(.vertical, 12)
-    }
-
-    @ViewBuilder
-    private func modelAction(_ kind: StemModelKind, status: StemModelStatus) -> some View {
-        switch status {
-        case .installed:
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-                .accessibilityLabel(L("Downloaded"))
-        case .downloading:
-            ProgressView().controlSize(.small)
-        default:
-            Button(L("Download")) { models.download(kind) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-        }
-    }
-
-    @ViewBuilder
-    private func modelProgress(_ kind: StemModelKind, status: StemModelStatus) -> some View {
-        switch status {
-        case .downloading:
-            let downloaded = models.downloadedBytes[kind] ?? 0
-            let expected = models.expectedBytes[kind] ?? StemModelMetadata.metadata(for: kind).approximateSizeBytes
-            let percent = expected > 0 ? min(max(Int(Double(downloaded) / Double(expected) * 100), 0), 100) : 0
-            let remaining = ByteCountFormatter.string(fromByteCount: max(expected - downloaded, 0), countStyle: .file)
-            VStack(alignment: .leading, spacing: 5) {
-                ProgressView(value: models.progress[kind] ?? 0)
-                Text("\(ByteCountFormatter.string(fromByteCount: downloaded, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: expected, countStyle: .file)) · \(percent)% · \(remaining) left (\(100 - percent)%)")
+                if currentStatus.isDownloading {
+                    let downloaded = models.downloadedBytes[kind] ?? 0
+                    let expected = models.expectedBytes[kind] ?? metadata.approximateSizeBytes
+                    ProgressView(value: models.progress(for: kind))
+                    Text("\(ByteCountFormatter.string(fromByteCount: downloaded, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: expected, countStyle: .file)) · \(Int(Double(downloaded) / Double(max(expected, 1)) * 100))%")
                     .font(.caption2)
                     .foregroundStyle(palette.onSurfaceVariant)
+                }
+                if case .failed(let message) = currentStatus {
+                    Text(message).font(.caption2).foregroundStyle(.orange)
+                }
             }
-        case .failed(let message):
-            Text(message)
-                .font(.caption2)
-                .foregroundStyle(.orange)
-                .fixedSize(horizontal: false, vertical: true)
-        default:
-            EmptyView()
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, 12)
         }
     }
 }
