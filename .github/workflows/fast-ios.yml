@@ -5,8 +5,8 @@ on:
     branches:
       - 'personal-build/**'
     paths:
-      - 'SONORA/**'
-      - 'SONORAPlayerWidget/**'
+      - 'Ampios/**'
+      - 'AmpiosPlayerWidget/**'
       - 'WidgetShared/**'
       - 'Support/**'
       - 'project.yml'
