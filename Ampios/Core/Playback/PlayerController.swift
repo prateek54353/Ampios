@@ -577,7 +577,6 @@ final class PlayerController {
         playbackError = nil
         guard let entry = state.currentEntry else { return }
         let sourceURL = entry.song.url
-        engine.setModelBackedProcessing(false)
         preparingPlayIntent = playing
         if !playing && !engine.isReady {
             setPosition(positionMs)
