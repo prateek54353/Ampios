@@ -93,7 +93,7 @@ if new_items or fix_items:
         body += '\n**Correcciones**\n\n' + '\n'.join('- ' + item for item in fix_items) + '\n'
 else:
     try:
-        payload = subprocess.check_output(['git', 'show', source + ':SONORA/Resources/ReleaseNotes.json'],
+        payload = subprocess.check_output(['git', 'show', source + ':Ampios/Resources/ReleaseNotes.json'],
                                           stderr=subprocess.DEVNULL, text=True)
     except subprocess.CalledProcessError:
         payload = None
