@@ -228,6 +228,7 @@ private struct LyricsPanelContent: View {
     @State private var searching = false
     @State private var timingContext: LyricsTimingContext?
     @State private var searchText = ""
+    @State private var showingShareSheet = false
 
     var body: some View {
         let lyrics = store.current?.songId == song.id ? store.current : nil
@@ -306,6 +307,9 @@ private struct LyricsPanelContent: View {
                 LyricsTimingEditor(song: song, lyrics: lyrics, context: context, preferences: store.timingPreferences)
             }
         }
+        .sheet(isPresented: $showingShareSheet) {
+            LyricsShareSheet(song: song, lyrics: lyrics?.parsed, positionMs: player.displayPositionMs())
+        }
         .onChange(of: song.id) { _, _ in timingContext = nil }
         .onChange(of: store.current?.sourceID) { _, _ in timingContext = nil }
         .task(id: song.id) { store.shown(song) }
@@ -338,6 +342,15 @@ private struct LyricsPanelContent: View {
         return HStack {
             Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(palette.onSurface)
             Spacer()
+            SingLyricsControl(song: song)
+            Button { showingShareSheet = true } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(palette.onSurface)
+                    .frame(width: 40, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Share lyrics card")
             Button(action: onExpand) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(palette.onSurface)
@@ -378,6 +391,15 @@ private struct LyricsPanelContent: View {
         HStack {
             Text(origin(lyrics)).font(.caption.weight(.semibold)).foregroundStyle(palette.onSurfaceVariant).lineLimit(1)
             Spacer()
+            SingLyricsControl(song: song)
+            Button { showingShareSheet = true } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(palette.onSurface)
+                    .frame(width: 40, height: 40)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Share lyrics card")
             LyricsOptionsButton(song: song, floatingStyle: false)
         }
         .padding(.horizontal, Spacing.heroGutter)
