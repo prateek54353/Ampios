@@ -137,6 +137,22 @@ struct SoundSettings: Equatable, Codable {
         }
     }
 
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(isEqEnabled, forKey: .isEqEnabled)
+        try c.encode(bands, forKey: .bands)
+        try c.encode(activeBandCount, forKey: .activeBandCount)
+        try c.encode(selectedBandIndex, forKey: .selectedBandIndex)
+        try c.encode(activePresetId, forKey: .activePresetId)
+        try c.encode(customPresets, forKey: .customPresets)
+        try c.encode(mode, forKey: .mode)
+        try c.encode(graphicGains, forKey: .graphicGains)
+        try c.encode(bassDb, forKey: .bassDb)
+        try c.encode(trebleDb, forKey: .trebleDb)
+        try c.encode(stage, forKey: .stage)
+        try c.encode(singLevel, forKey: .singLevel)
+    }
+
     var allPresets: [EqPreset] { EqPreset.defaults + customPresets }
 
     static func defaultBands() -> [BandConfig] {
