@@ -17,7 +17,7 @@ with `xcrun simctl list devices available`, then run:
 ```sh
 xcodebuild test -project Ampios.xcodeproj -scheme Amp \
   -destination 'id=<simulator-UUID>' \
-  -only-testing:SONORATests/LibraryPerformanceTests \
+  -only-testing:AmpiosTests/LibraryPerformanceTests \
   -resultBundlePath /tmp/Amp-performance.xcresult CODE_SIGNING_ALLOWED=NO
 ```
 
