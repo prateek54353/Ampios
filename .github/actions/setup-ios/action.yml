@@ -73,7 +73,7 @@ runs:
           build/DerivedData/ModuleCache.noindex
           build/DerivedData/SDKStatCaches.noindex
           build/source-file-stamps.json
-        key: ios-build-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.key }}-${{ steps.xcode.outputs.workspace-key }}-${{ inputs.cache-suffix }}-${{ hashFiles('project.yml') }}-${{ hashFiles('SONORA/**', 'SONORAPlayerWidget/**', 'WidgetShared/**', 'Support/**') }}-${{ inputs.cache-suffix == 'simulator-debug' && hashFiles('SONORATests/**', 'SONORAInteractionTests/**') || 'app-only' }}
+        key: ios-build-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.key }}-${{ steps.xcode.outputs.workspace-key }}-${{ inputs.cache-suffix }}-${{ hashFiles('project.yml') }}-${{ hashFiles('Ampios/**', 'AmpiosPlayerWidget/**', 'WidgetShared/**', 'Support/**') }}-${{ inputs.cache-suffix == 'simulator-debug' && hashFiles('AmpiosTests/**', 'AmpiosInteractionTests/**') || 'app-only' }}
         restore-keys: |
           ios-build-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.key }}-${{ steps.xcode.outputs.workspace-key }}-${{ inputs.cache-suffix }}-${{ hashFiles('project.yml') }}-
           ios-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.key }}-${{ steps.xcode.outputs.workspace-key }}-${{ inputs.cache-suffix }}-${{ hashFiles('project.yml') }}-
