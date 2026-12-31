@@ -69,8 +69,8 @@ class PublisherTests(unittest.TestCase):
             (root / "LICENSE").write_text("GPLv3 fixture")
             (root / "ThirdParty").mkdir()
             (root / "ThirdParty/NOTICE.md").write_text("fixture notice")
-            (root / "SONORA/Resources/Vybe").mkdir(parents=True)
-            (root / "SONORA/Resources/Vybe/vybe-model-license.txt").write_text("Apache fixture")
+            (root / "Ampios/Resources/Vybe").mkdir(parents=True)
+            (root / "Ampios/Resources/Vybe/vybe-model-license.txt").write_text("Apache fixture")
 
             def command(args, **kwargs):
                 if args[:3] == ["gh", "run", "download"]:
