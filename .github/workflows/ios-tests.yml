@@ -106,23 +106,23 @@ jobs:
             testFullPlayerOpensClosesAndReopensWithReducedMotion \
             testLibraryAndPlayerNavigationShareScreenCoordinates \
             testSearchClearAndCloseAreTappableWithKeyboardVisible; do
-            selection+=("-only-testing:AmpiosInteractionTests/LibraryInteractionTests/$test")
+            selection+=("-only-testing:SONORAInteractionTests/LibraryInteractionTests/$test")
           done
         fi
         if [ "${{ inputs.scope }}" = "updates" ]; then
-          selection=(-only-testing:AmpiosInteractionTests/LibraryInteractionTests/testLibraryOffersUpdateAutomaticallyWithoutOpeningUpdates)
+          selection=(-only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryOffersUpdateAutomaticallyWithoutOpeningUpdates)
         fi
         if [ "${{ inputs.scope }}" = "search-ui" ] || [ "${{ inputs.scope }}" = "search-updates" ] || [ "${{ inputs.scope }}" = "search-updates-ui" ]; then
           selection=(
-            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testCategorySearchCollapsesHeaderAndRestoresIt
-            -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testSearchClearAndCloseAreTappableWithKeyboardVisible
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testCategorySearchCollapsesHeaderAndRestoresIt
+            -only-testing:SONORAInteractionTests/LibraryInteractionTests/testSearchClearAndCloseAreTappableWithKeyboardVisible
           )
           if [ "${{ inputs.scope }}" = "search-updates" ] || [ "${{ inputs.scope }}" = "search-updates-ui" ]; then
             selection+=(
-              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testLibraryOffersUpdateAutomaticallyWithoutOpeningUpdates
-              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testSongsFiltersSurviveNavigationUntilExplicitlyCleared
-              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testWhatsNewIsCompactAndOnlyShowsThisVersionsChanges
-              -only-testing:AmpiosInteractionTests/LibraryInteractionTests/testSolidColorCanBeSelectedAlongsideExistingBackgroundStyles
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testLibraryOffersUpdateAutomaticallyWithoutOpeningUpdates
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testSongsFiltersSurviveNavigationUntilExplicitlyCleared
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testWhatsNewIsCompactAndOnlyShowsThisVersionsChanges
+              -only-testing:SONORAInteractionTests/LibraryInteractionTests/testSolidColorCanBeSelectedAlongsideExistingBackgroundStyles
             )
           fi
           xcrun simctl io "$UI_SIMULATOR_ID" recordVideo --codec=h264 build/search-interactions.mp4 > build/search-recording.log 2>&1 &
@@ -141,10 +141,10 @@ jobs:
           trap stop_recording EXIT
         fi
         if [ "${{ inputs.ui_focus }}" = "solid-color" ]; then
-          selection=(-only-testing:AmpiosInteractionTests/LibraryInteractionTests/testSolidColorCanBeSelectedAlongsideExistingBackgroundStyles)
+          selection=(-only-testing:SONORAInteractionTests/LibraryInteractionTests/testSolidColorCanBeSelectedAlongsideExistingBackgroundStyles)
         fi
         if [ "${{ inputs.scope }}" = "alphabet" ]; then
-          selection=(-only-testing:AmpiosInteractionTests/LibraryInteractionTests/testFullAlphabetRailHasReadableSpacingAndClearsPlayerInBothThemes)
+          selection=(-only-testing:SONORAInteractionTests/LibraryInteractionTests/testFullAlphabetRailHasReadableSpacingAndClearsPlayerInBothThemes)
         fi
         if ! xcodebuild test-without-building -project Ampios.xcodeproj -scheme Amp -configuration Debug \
           -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
@@ -187,20 +187,20 @@ jobs:
         set -o pipefail
         selection=(-only-testing:AmpTests)
         if [ "${{ inputs.scope }}" = "alphabet" ]; then
-          selection=(-only-testing:AmpiosTests/LibraryCategoryTests -only-testing:AmpiosTests/LibraryBrowseTests)
+          selection=(-only-testing:SONORATests/LibraryCategoryTests -only-testing:SONORATests/LibraryBrowseTests)
         fi
         if [ "${{ inputs.scope }}" != "full" ]; then
           # BPM inference is untouched: AutoMix work was explicitly deferred.
-          selection+=(-skip-testing:AmpiosTests/TempoTests)
+          selection+=(-skip-testing:SONORATests/TempoTests)
         fi
         if [ "${{ inputs.scope }}" = "updates" ] || [ "${{ inputs.scope }}" = "search-updates" ]; then
-          selection=(-only-testing:AmpiosTests/ReleaseAndDiscoveryTests)
+          selection=(-only-testing:SONORATests/ReleaseAndDiscoveryTests)
           if [ "${{ inputs.scope }}" = "search-updates" ]; then
             selection+=(
-              -only-testing:AmpiosTests/PlaybackPresentationTests/testSolidColorBackgroundRoundTripsWithoutChangingOlderDefaults
-              -only-testing:AmpiosTests/PlayerRenderingTests/testSolidColorBackdropHasNoTextureOrVerticalGradient
-              -only-testing:AmpiosTests/PlayerRenderingTests/testSolidColorRemainsUniformDuringTrackPaletteTransition
-              -only-testing:AmpiosTests/PlayerRenderingTests/testSolidColorProvidesContrastForWhitePlayerText
+              -only-testing:SONORATests/PlaybackPresentationTests/testSolidColorBackgroundRoundTripsWithoutChangingOlderDefaults
+              -only-testing:SONORATests/PlayerRenderingTests/testSolidColorBackdropHasNoTextureOrVerticalGradient
+              -only-testing:SONORATests/PlayerRenderingTests/testSolidColorRemainsUniformDuringTrackPaletteTransition
+              -only-testing:SONORATests/PlayerRenderingTests/testSolidColorProvidesContrastForWhitePlayerText
             )
           fi
         fi
