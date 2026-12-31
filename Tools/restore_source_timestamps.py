@@ -16,8 +16,8 @@ roots = ('SONORA/', 'SONORATests/', 'SONORAInteractionTests/', 'SONORAPlayerWidg
 tracked = subprocess.check_output(['git', 'ls-files', '-z']).decode().split('\0')
 files = [Path(name) for name in tracked if name.startswith(roots) or name == 'project.yml']
 # XcodeGen recreates these files on checkout; identical generated projects should retain their build signature too.
-files += list(Path('SONORA.xcodeproj').rglob('*.pbxproj'))
-files += list(Path('SONORA.xcodeproj').rglob('*.xcscheme'))
+files += list(Path('Ampios.xcodeproj').rglob('*.pbxproj'))
+files += list(Path('Ampios.xcodeproj').rglob('*.xcscheme'))
 current = {}
 restored = 0
 for path in files:
