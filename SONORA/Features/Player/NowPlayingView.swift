@@ -33,7 +33,6 @@ struct NowPlayingView: View {
     @State private var showsMarks = false
     @State private var marksRevision = 0
     @State private var showsVisualizer = false
-    @State private var showsStage = false
     @State private var showsPipeline = false
     @State private var showsEqualizer = false
     @State private var showsSleepTimer = false
@@ -211,7 +210,6 @@ struct NowPlayingView: View {
                     onQueue: { showsQueue = true },
                     onPlaylist: { router.songsForPlaylist = [live] },
                     onVisualizer: { showsVisualizer = true },
-                    onStage: { showsStage = true },
                     onInfoTags: { router.songForDetails = live },
                     onLyrics: { openLyrics() },
                     onSleepTimer: { showsSleepTimer = true },
@@ -265,9 +263,6 @@ struct NowPlayingView: View {
                 .preferredColorScheme(.dark)
         }
         .fullScreenCover(isPresented: $showsVisualizer) { VisualizerView().preferredColorScheme(themeScheme) }
-        .sheet(isPresented: $showsStage) {
-            StageAndSingSheet()
-        }
     }
 
     private var nowPlayingSheetPalette: AppPalette {
@@ -339,10 +334,6 @@ struct NowPlayingView: View {
             .position(x: width / 2, y: height * 0.633)
             .simultaneousGesture(dismissPullGesture())
 
-        singStageButton
-            .position(x: width / 2, y: height * 0.655)
-            .simultaneousGesture(dismissPullGesture())
-
         referenceOptions(song, state: state, width: width)
             .frame(width: width, height: 48)
             .position(x: width / 2, y: height * PlayerLayoutMetrics.secondaryCentreH)
@@ -370,28 +361,6 @@ struct NowPlayingView: View {
             referenceNavigation(width: width)
                 .position(x: width / 2, y: navCentreY)
         }
-    }
-
-    private var singStageButton: some View {
-        Button {
-            showsStage = true
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "dot.radiowaves.left.and.right")
-                    .font(.system(size: 11, weight: .bold))
-                Text("Sing & Stage")
-                    .font(.system(size: 12, weight: .semibold))
-            }
-            .foregroundStyle(playerInk)
-            .padding(.horizontal, 11)
-            .frame(height: 24)
-            .background(playerInk.opacity(0.12), in: Capsule())
-            .overlay(Capsule().strokeBorder(playerInk.opacity(0.28), lineWidth: 0.75))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("nowPlayingSingStage")
-        .accessibilityLabel("Open Sing and Stage controls")
     }
 
     @ViewBuilder
@@ -1191,6 +1160,7 @@ struct ExpandedLyrics: View {
     @Environment(PlayerController.self) private var player
     @Environment(LibraryStore.self) private var library
     @Environment(LibraryActions.self) private var actions
+    @Environment(LyricsStore.self) private var lyricsStore
     @Environment(AnimatedArtworkStore.self) private var animatedArtworkStore
     @Environment(AppSettings.self) private var settings
     @Environment(\.palette) private var palette
@@ -1203,6 +1173,7 @@ struct ExpandedLyrics: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var isDismissing = false
     @State private var dragOffset: CGFloat = 0
+    @State private var showingLyricsShare = false
 
     private func dismissAnimated() {
         guard !isDismissing else { return }
@@ -1418,6 +1389,20 @@ struct ExpandedLyrics: View {
                                 }
 
                                 VStack(spacing: 10) {
+                                    if let song = liveSong {
+                                        SingLyricsControl(song: song)
+                                            .environment(\.palette, palette)
+                                        Button { showingLyricsShare = true } label: {
+                                            Image(systemName: "square.and.arrow.up")
+                                                .font(.system(size: controlSize * 0.34, weight: .semibold))
+                                                .foregroundStyle(iconColor)
+                                                .frame(width: controlSize, height: controlSize)
+                                                .background { if !glassButtons { Circle().fill(circleFill) } }
+                                                .glassIf(glassButtons, in: Circle(), interactive: true)
+                                        }
+                                        .buttonStyle(PlayerTransportPressStyle(reduceMotion: reduceMotion))
+                                        .accessibilityLabel("Share lyrics card")
+                                    }
                                     Button {
                                         settings.lyricsTranslationEnabled.toggle()
                                     } label: {
@@ -1487,6 +1472,11 @@ struct ExpandedLyrics: View {
                 .opacity(contentOpacity)
             }
             .frame(width: width, height: geo.size.height, alignment: .top)
+        }
+        .sheet(isPresented: $showingLyricsShare) {
+            if let song = liveSong {
+                LyricsShareSheet(song: song, lyrics: lyricsStore.current?.parsed, positionMs: player.displayPositionMs())
+            }
         }
         .preferredColorScheme(.dark)
         .task(id: state.currentSong?.url) {
