@@ -24,19 +24,19 @@ struct StemModelMetadata: Equatable, Codable, Sendable {
     let outputs: [String]
     let sourcePath: String?
 
-    /// Chroma's public high-quality vocal separator. It is stored as a compiled
-    /// Core ML folder in a Hugging Face bucket and downloaded file-by-file.
+    /// Ampios's packaged high-quality vocal separator. The compiled Core ML
+    /// bundle is downloaded as a single resumable release archive.
     static let catalog: [StemModelKind: StemModelMetadata] = [
         .sing: StemModelMetadata(
             kind: .sing,
             displayName: "Sing",
-            huggingFaceRepository: "nghiphaam/chroma-stuff",
-            archiveURL: URL(string: "https://huggingface.co/buckets/nghiphaam/chroma-stuff")!,
+            huggingFaceRepository: "prateek54353/SONORA",
+            archiveURL: URL(string: "https://github.com/prateek54353/SONORA/releases/download/models/ampios-sing-v1.mlmodelc.zip.zip")!,
             approximateSizeBytes: 489_000_000,
             fileName: StemModelKind.sing.archiveFileName,
             purpose: "Highest-quality vocal separation",
             outputs: ["vocals"],
-            sourcePath: "Sing/separator.mlmodelc"
+            sourcePath: nil
         )
     ]
 
