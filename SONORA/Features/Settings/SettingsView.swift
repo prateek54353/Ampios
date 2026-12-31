@@ -459,6 +459,7 @@ private struct NowPlayingSettingsView: View {
                     .padding(.horizontal, Spacing.lg)
                     .padding(.bottom, Spacing.lg)
             }
+            ModelDownloadSettingsSection()
             SettingsGroup(L("Size & style")) {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
                     Text("\(L("Waveform size")) · \(Int((waveformScale * 100).rounded()))%")
@@ -579,6 +580,134 @@ private struct NowPlayingSettingsView: View {
                 SettingsLink(L("Visualizer"), subtitle: L("Style and feel of the Now Playing visualizer"), icon: "waveform", page: .visualizer)
             }
         }.navigationTitle(L("Now Playing"))
+    }
+}
+
+private struct ModelDownloadSettingsSection: View {
+    @Environment(SoundStore.self) private var sound
+    @Environment(StemModelManager.self) private var models
+    @Environment(\.palette) private var palette
+
+    private let singModels: [StemModelKind] = [.singLight, .sing, .singStemsHQ]
+    private let stageModels: [StemModelKind] = [.stageSixStem]
+
+    var body: some View {
+        SettingsGroup(L("Sing & Stage models")) {
+            Text(L("Choose which on-device model Ampios uses. Models are downloaded only when you tap Download and remain available offline."))
+                .font(.footnote)
+                .foregroundStyle(palette.onSurfaceVariant)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Spacing.lg)
+                .padding(.top, Spacing.lg)
+
+            Text(L("Sing model"))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.onSurface)
+                .padding(.horizontal, Spacing.lg)
+                .padding(.top, Spacing.sm)
+            ForEach(singModels, id: \.self) { kind in
+                modelRow(kind, selected: sound.settings.singModel == kind) {
+                    sound.setSingModel(kind)
+                }
+            }
+
+            Divider().padding(.leading, Spacing.lg)
+            Text(L("Stage model"))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.onSurface)
+                .padding(.horizontal, Spacing.lg)
+                .padding(.top, Spacing.sm)
+            ForEach(stageModels, id: \.self) { kind in
+                modelRow(kind, selected: sound.settings.stageModel == kind) {
+                    sound.setStageModel(kind)
+                }
+            }
+
+            Divider().padding(.leading, Spacing.lg)
+            Toggle(L("Warn about heat during Sing processing"), isOn: Binding(
+                get: { sound.settings.singHeatWarningEnabled },
+                set: { sound.setSingHeatWarning($0) }
+            ))
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, 12)
+            Divider().padding(.leading, Spacing.lg)
+            Toggle(L("Warn about battery drain during Sing processing"), isOn: Binding(
+                get: { sound.settings.singBatteryWarningEnabled },
+                set: { sound.setSingBatteryWarning($0) }
+            ))
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, 12)
+        }
+    }
+
+    private func modelRow(_ kind: StemModelKind, selected: Bool, select: @escaping () -> Void) -> some View {
+        let metadata = StemModelMetadata.metadata(for: kind)
+        let currentStatus = models.status[kind] ?? .notInstalled
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: Spacing.md) {
+                Button(action: select) {
+                    Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(selected ? palette.primary : palette.onSurfaceVariant)
+                }
+                .buttonStyle(.plain)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(metadata.displayName)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(palette.onSurface)
+                    Text("\(metadata.purpose) · \(ByteCountFormatter.string(fromByteCount: metadata.approximateSizeBytes, countStyle: .file))")
+                        .font(.caption)
+                        .foregroundStyle(palette.onSurfaceVariant)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 4)
+                modelAction(kind, status: currentStatus)
+            }
+            modelProgress(kind, status: currentStatus)
+        }
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, 12)
+    }
+
+    @ViewBuilder
+    private func modelAction(_ kind: StemModelKind, status: StemModelStatus) -> some View {
+        switch status {
+        case .installed:
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .accessibilityLabel(L("Downloaded"))
+        case .downloading:
+            ProgressView().controlSize(.small)
+        default:
+            Button(L("Download")) { models.download(kind) }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+        }
+    }
+
+    @ViewBuilder
+    private func modelProgress(_ kind: StemModelKind, status: StemModelStatus) -> some View {
+        switch status {
+        case .downloading:
+            let downloaded = models.downloadedBytes[kind] ?? 0
+            let expected = models.expectedBytes[kind] ?? StemModelMetadata.metadata(for: kind).approximateSizeBytes
+            let percent = expected > 0 ? min(max(Int(Double(downloaded) / Double(expected) * 100), 0), 100) : 0
+            let remaining = ByteCountFormatter.string(fromByteCount: max(expected - downloaded, 0), countStyle: .file)
+            VStack(alignment: .leading, spacing: 5) {
+                ProgressView(value: models.progress[kind] ?? 0)
+                Text("\(ByteCountFormatter.string(fromByteCount: downloaded, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: expected, countStyle: .file)) · \(percent)% · \(remaining) left (\(100 - percent)%)")
+                    .font(.caption2)
+                    .foregroundStyle(palette.onSurfaceVariant)
+            }
+        case .failed(let message):
+            Text(message)
+                .font(.caption2)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        default:
+            EmptyView()
+        }
     }
 }
 
