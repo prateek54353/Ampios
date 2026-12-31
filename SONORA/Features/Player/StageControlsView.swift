@@ -83,8 +83,8 @@ struct StageControlsView: View {
 
         var detail: String {
             switch self {
-            case .unavailable: "Model service is not configured"
-            case .notDownloaded(let size): "On-device model · \(size)"
+            case .unavailable: return "Model service is not configured"
+            case .notDownloaded(let size): return "On-device model · \(size)"
             case let .downloading(_, downloadedBytes, expectedBytes):
                 let downloaded = ByteCountFormatter.string(fromByteCount: downloadedBytes, countStyle: .file)
                 let total = ByteCountFormatter.string(fromByteCount: max(expectedBytes, downloadedBytes), countStyle: .file)
@@ -94,8 +94,8 @@ struct StageControlsView: View {
                 let remaining = ByteCountFormatter.string(fromByteCount: remainingBytes, countStyle: .file)
                 let remainingPercent = max(100 - downloadedPercent, 0)
                 return "\(downloaded) / \(total) · \(downloadedPercent)% downloaded · \(remaining) left (\(remainingPercent)%)"
-            case .ready: "Available offline"
-            case .failed(let message): message
+            case .ready: return "Available offline"
+            case .failed(let message): return message
             }
         }
 
@@ -111,6 +111,10 @@ struct StageControlsView: View {
     @Binding var isEnabled: Bool
     @Binding var preset: RoomPreset
     @Binding var singMode: SingMode
+    @Binding var singModel: StemModelKind
+    @Binding var stageModel: StemModelKind
+    @Binding var singHeatWarning: Bool
+    @Binding var singBatteryWarning: Bool
 
     let singStatus: ModelStatus
     let stemStatus: ModelStatus
@@ -121,6 +125,10 @@ struct StageControlsView: View {
         isEnabled: Binding<Bool>,
         preset: Binding<RoomPreset>,
         singMode: Binding<SingMode> = .constant(.original),
+        singModel: Binding<StemModelKind> = .constant(.singLight),
+        stageModel: Binding<StemModelKind> = .constant(.stageSixStem),
+        singHeatWarning: Binding<Bool> = .constant(true),
+        singBatteryWarning: Binding<Bool> = .constant(true),
         singStatus: ModelStatus = .notDownloaded(size: "490 MB"),
         stemStatus: ModelStatus = .notDownloaded(size: "150 MB"),
         onDownloadSing: @escaping () -> Void = {},
@@ -129,6 +137,10 @@ struct StageControlsView: View {
         _isEnabled = isEnabled
         _preset = preset
         _singMode = singMode
+        _singModel = singModel
+        _stageModel = stageModel
+        _singHeatWarning = singHeatWarning
+        _singBatteryWarning = singBatteryWarning
         self.singStatus = singStatus
         self.stemStatus = stemStatus
         self.onDownloadSing = onDownloadSing
@@ -140,20 +152,31 @@ struct StageControlsView: View {
             header
             roomPicker
             singModePicker
+            modelPicker(
+                title: "Sing model",
+                selection: $singModel,
+                options: [.singLight, .sing, .singStemsHQ]
+            )
             modelCard(
-                title: "Sing",
-                subtitle: "Vocal isolation and sing-along modes",
+                title: singModel.displayName,
+                subtitle: StemModelMetadata.metadata(for: singModel).purpose,
                 icon: "waveform.and.mic",
                 status: singStatus,
                 action: onDownloadSing
             )
+            modelPicker(
+                title: "Stage model",
+                selection: $stageModel,
+                options: [.stageSixStem]
+            )
             modelCard(
-                title: "Stem mixer",
-                subtitle: "Voice, drums, bass, melody, guitar and piano",
+                title: stageModel.displayName,
+                subtitle: StemModelMetadata.metadata(for: stageModel).purpose,
                 icon: "slider.vertical.3",
                 status: stemStatus,
                 action: onDownloadStem
             )
+            thermalWarnings
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -251,6 +274,74 @@ struct StageControlsView: View {
             }
             .pickerStyle(.segmented)
         }
+    }
+
+    private func modelPicker(
+        title: String,
+        selection: Binding<StemModelKind>,
+        options: [StemModelKind]
+    ) -> some View {
+        Menu {
+            ForEach(options, id: \.self) { option in
+                Button {
+                    selection.wrappedValue = option
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(option.displayName)
+                        Text(ByteCountFormatter.string(fromByteCount: StemModelMetadata.metadata(for: option).approximateSizeBytes, countStyle: .file))
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "cpu.fill")
+                    .frame(width: 28)
+                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(selection.wrappedValue.displayName)
+                        .font(.body.weight(.semibold))
+                    Text(ByteCountFormatter.string(fromByteCount: StemModelMetadata.metadata(for: selection.wrappedValue).approximateSizeBytes, countStyle: .file))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 11)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var thermalWarnings: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Power & thermals")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 13)
+                .padding(.top, 13)
+            Toggle("Warn about heat", isOn: $singHeatWarning)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 11)
+            Divider().padding(.leading, 13)
+            Toggle("Warn about battery drain", isOn: $singBatteryWarning)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 11)
+            Text("High-quality separation can use significant CPU/GPU power, especially on long tracks.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 13)
+                .padding(.bottom, 13)
+        }
+        .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
     }
 
     private func modelCard(
