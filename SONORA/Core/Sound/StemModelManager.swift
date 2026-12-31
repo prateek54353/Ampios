@@ -2,40 +2,15 @@ import Foundation
 import Observation
 import ZIPFoundation
 
-/// The downloadable on-device models used by Ampios' vocal and stem features.
+/// The single downloadable on-device model used by Ampios Sing.
 enum StemModelKind: String, CaseIterable, Codable, Hashable, Sendable {
-    case singLight
     case sing
-    case stageSixStem
-    case singStemsHQ
 
-    var displayName: String {
-        switch self {
-        case .singLight:
-            return "Sing Lite"
-        case .sing:
-            return "Sing Studio"
-        case .stageSixStem:
-            return "Stage 6-Stem"
-        case .singStemsHQ:
-            return "Sing Stems HQ"
-        }
-    }
+    var displayName: String { "Sing" }
 
-    var archiveFileName: String {
-        switch self {
-        case .singLight:
-            return "sing-light.zip"
-        case .sing:
-            return "sing-studio.zip"
-        case .stageSixStem:
-            return "stage-htdemucs-6s-coreml.zip"
-        case .singStemsHQ:
-            return "sing-stems-hq.zip"
-        }
-    }
+    var archiveFileName: String { "sing.zip" }
 
-    var isSingVariant: Bool { self != .stageSixStem }
+    var isSingVariant: Bool { true }
 }
 
 struct StemModelMetadata: Equatable, Codable, Sendable {
@@ -49,23 +24,12 @@ struct StemModelMetadata: Equatable, Codable, Sendable {
     let outputs: [String]
     let sourcePath: String?
 
-    /// Chroma's public Core ML models. They are stored as compiled model
-    /// folders in a Hugging Face bucket and are downloaded file-by-file.
+    /// Chroma's public high-quality vocal separator. It is stored as a compiled
+    /// Core ML folder in a Hugging Face bucket and downloaded file-by-file.
     static let catalog: [StemModelKind: StemModelMetadata] = [
-        .singLight: StemModelMetadata(
-            kind: .singLight,
-            displayName: "Sing Lite",
-            huggingFaceRepository: "nghiphaam/chroma-stuff",
-            archiveURL: URL(string: "https://huggingface.co/buckets/nghiphaam/chroma-stuff")!,
-            approximateSizeBytes: 78_600_000,
-            fileName: StemModelKind.singLight.archiveFileName,
-            purpose: "Fast vocal, drums and bass separation with lower battery use",
-            outputs: ["vocals", "drums", "bass"],
-            sourcePath: "SingLight/separator.mlmodelc"
-        ),
         .sing: StemModelMetadata(
             kind: .sing,
-            displayName: "Sing Studio",
+            displayName: "Sing",
             huggingFaceRepository: "nghiphaam/chroma-stuff",
             archiveURL: URL(string: "https://huggingface.co/buckets/nghiphaam/chroma-stuff")!,
             approximateSizeBytes: 489_000_000,
@@ -73,28 +37,6 @@ struct StemModelMetadata: Equatable, Codable, Sendable {
             purpose: "Highest-quality vocal separation",
             outputs: ["vocals"],
             sourcePath: "Sing/separator.mlmodelc"
-        ),
-        .stageSixStem: StemModelMetadata(
-            kind: .stageSixStem,
-            displayName: "Stage 6-Stem",
-            huggingFaceRepository: "nghiphaam/chroma-stuff",
-            archiveURL: URL(string: "https://huggingface.co/buckets/nghiphaam/chroma-stuff")!,
-            approximateSizeBytes: 158_000_000,
-            fileName: StemModelKind.stageSixStem.archiveFileName,
-            purpose: "Neural Engine five-stem separation for Stage",
-            outputs: ["vocals", "drums", "bass", "guitar", "piano", "other"],
-            sourcePath: "SingSix/separator.mlmodelc"
-        ),
-        .singStemsHQ: StemModelMetadata(
-            kind: .singStemsHQ,
-            displayName: "Sing Stems HQ",
-            huggingFaceRepository: "nghiphaam/chroma-stuff",
-            archiveURL: URL(string: "https://huggingface.co/buckets/nghiphaam/chroma-stuff")!,
-            approximateSizeBytes: 21_400_000,
-            fileName: StemModelKind.singStemsHQ.archiveFileName,
-            purpose: "Compact experimental three-stem separator",
-            outputs: ["vocals", "drums", "bass"],
-            sourcePath: "SingStemsHQ/separator.mlmodelc"
         )
     ]
 
@@ -124,8 +66,7 @@ enum StemModelStatus: Equatable, Sendable {
     }
 }
 
-/// Manages the lifecycle of the optional Sing and Stage model archives and their
-/// extracted Core ML bundles.
+/// Manages the lifecycle of the optional Sing model and its extracted Core ML bundle.
 ///
 /// Archives are stored at:
 /// `Application Support/Ampios/Models/<model archive name>`
@@ -137,6 +78,9 @@ final class StemModelManager {
     private(set) var progress: [StemModelKind: Double] = [:]
     private(set) var downloadedBytes: [StemModelKind: Int64] = [:]
     private(set) var expectedBytes: [StemModelKind: Int64] = [:]
+    private(set) var isProcessing = false
+    private(set) var processingProgress: Double = 0
+    private(set) var processingSongPath: String?
 
     private let fileManager: FileManager
     private let modelsDirectory: URL
@@ -202,19 +146,30 @@ final class StemModelManager {
         status(for: kind).errorMessage
     }
 
-    /// Renders a cached, model-backed version of a song. If a requested model
-    /// is not installed, the runtime simply leaves that part to the real-time
-    /// fallback kernels instead of interrupting playback.
+    /// Renders a cached, model-backed version of a song. Processing progress is
+    /// published for the lyrics-page microphone ring.
     func process(sourceURL: URL, configuration: StemProcessingConfiguration) async throws -> URL {
-        guard configuration.needsSing || configuration.needsStage else { return sourceURL }
-        let singURL = configuration.needsSing ? installedModelURL(for: configuration.singModel) : nil
-        let stageURL = configuration.needsStage ? installedModelURL(for: configuration.stageModel) : nil
-        guard (!configuration.needsSing || singURL != nil),
-              (!configuration.needsStage || stageURL != nil) else {
+        guard configuration.needsSing else { return sourceURL }
+        guard let singURL = installedModelURL(for: .sing) else {
             throw StemModelRuntimeError.modelNotReady
         }
+        isProcessing = true
+        processingProgress = 0
+        processingSongPath = sourceURL.path
+        defer {
+            isProcessing = false
+            processingProgress = 1
+            processingSongPath = nil
+        }
         return try await runtime.render(sourceURL: sourceURL, configuration: configuration,
-                                        singModelURL: singURL, stageModelURL: stageURL)
+                                        singModelURL: singURL) { [weak self] value in
+            guard let self else { return }
+            await self.setProcessingProgress(value)
+        }
+    }
+
+    private func setProcessingProgress(_ value: Double) {
+        processingProgress = min(max(value, 0), 1)
     }
 
     func refresh() {
