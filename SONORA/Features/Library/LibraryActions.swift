@@ -201,7 +201,7 @@ final class LibraryActions {
         switch basis.count {
         case 0: reasons = ""
         case 1: reasons = " · by \(basis[0])"
-        default: reasons = " · by \(basis.dropLast().joined(separator: ", ")) and \(basis.last!)"
+        default: reasons = " · by \(basis.dropLast().joined(separator: ", ")) and \(basis.last ?? "")"
         }
         show("Radio from “\(plan.name)”: \(plan.songIds.count) songs\(reasons)")
     }
