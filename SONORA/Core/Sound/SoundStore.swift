@@ -7,17 +7,13 @@ import Observation
 @Observable
 final class SoundStore {
     private(set) var settings: SoundSettings
-    /// Lets playback prepare a cached Core ML render when Sing changes.
-    var onAudioModelSettingsChanged: (() -> Void)?
     @ObservationIgnored private let kernel: EqKernel
     @ObservationIgnored private let stageKernel: StageKernel
-    @ObservationIgnored private let singKernel: SingKernel
     @ObservationIgnored private let store = JSONStore<SoundSettings>(name: "sound.json")
 
-    init(kernel: EqKernel, stageKernel: StageKernel = StageKernel(), singKernel: SingKernel = SingKernel()) {
+    init(kernel: EqKernel, stageKernel: StageKernel = StageKernel()) {
         self.kernel = kernel
         self.stageKernel = stageKernel
-        self.singKernel = singKernel
         settings = store.load()?.repaired() ?? SoundSettings()
         applyRuntimeSettings()
     }
@@ -30,12 +26,6 @@ final class SoundStore {
 
     func setStagePreset(_ preset: StagePreset) {
         change { $0.stage.select(preset) }
-    }
-
-    func setSingMode(_ mode: SingMode) { change { $0.singMode = mode } }
-
-    func setSingLevel(_ level: Float) {
-        change { $0.singLevel = level.clamped(-1, 1) }
     }
 
     func setMode(_ mode: EqualizerMode) { change { $0.mode = mode } }
@@ -228,12 +218,10 @@ final class SoundStore {
         edit(&settings)
         applyRuntimeSettings()
         store.save(settings)
-        onAudioModelSettingsChanged?()
     }
 
     private func applyRuntimeSettings() {
         kernel.apply(settings)
         stageKernel.apply(settings.stage)
-        singKernel.apply(SingKernel.Mode(rawValue: settings.singMode.rawValue) ?? .original)
     }
 }
