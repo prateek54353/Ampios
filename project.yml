@@ -28,7 +28,7 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: SONORA
+      - path: Ampios
         excludes: [Resources/Vybe]
       - path: WidgetShared
     dependencies:
