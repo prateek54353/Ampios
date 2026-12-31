@@ -9,6 +9,20 @@ import Foundation
 struct StemProcessingConfiguration: Hashable, Sendable {
     let singMode: SingMode
     let stage: StageSettings
+    let singModel: StemModelKind
+    let stageModel: StemModelKind
+
+    init(
+        singMode: SingMode,
+        stage: StageSettings,
+        singModel: StemModelKind = .singLight,
+        stageModel: StemModelKind = .stageSixStem
+    ) {
+        self.singMode = singMode
+        self.stage = stage
+        self.singModel = singModel
+        self.stageModel = stageModel
+    }
 
     var needsSing: Bool { singMode != .original }
     var needsStage: Bool { stage.enabled }
@@ -47,12 +61,14 @@ actor StemModelRuntime {
 
         if configuration.needsStage, let stageModelURL {
             audio = try await renderStage(audio, settings: configuration.stage,
+                                          modelKind: configuration.stageModel,
                                           modelURL: stageModelURL)
             didRender = true
         }
 
         if configuration.needsSing, let singModelURL {
             audio = try await renderSing(audio, mode: configuration.singMode,
+                                         modelKind: configuration.singModel,
                                          modelURL: singModelURL)
             didRender = true
         }
@@ -65,6 +81,14 @@ actor StemModelRuntime {
     // MARK: Core ML
 
     private func prediction(model: MLModel, input: MLMultiArray) throws -> MLMultiArray {
+        let outputs = try predictionOutputs(model: model, input: input)
+        guard let output = outputs.values.first else {
+            throw StemModelRuntimeError.invalidModel("missing output")
+        }
+        return output
+    }
+
+    private func predictionOutputs(model: MLModel, input: MLMultiArray) throws -> [String: MLMultiArray] {
         guard let inputName = model.modelDescription.inputDescriptionsByName.keys.first else {
             throw StemModelRuntimeError.invalidModel("missing input")
         }
@@ -72,47 +96,65 @@ actor StemModelRuntime {
             inputName: MLFeatureValue(multiArray: input)
         ])
         let result = try model.prediction(from: provider)
-        guard let outputName = model.modelDescription.outputDescriptionsByName.keys.first,
-              let output = result.featureValue(for: outputName)?.multiArrayValue else {
+        let outputs = model.modelDescription.outputDescriptionsByName.keys.compactMap { name in
+            result.featureValue(for: name)?.multiArrayValue.map { (name, $0) }
+        }
+        guard !outputs.isEmpty else {
             throw StemModelRuntimeError.invalidModel("missing output")
         }
-        return output
+        return Dictionary(uniqueKeysWithValues: outputs)
     }
 
     private func renderStage(_ audio: StereoAudio, settings: StageSettings,
+                             modelKind: StemModelKind,
                              modelURL: URL) async throws -> StereoAudio {
-        let model = try await loadModel(.stageSixStem, at: modelURL)
-        let chunkFrames = 441_000 // HTDemucs Core ML contract: 10 seconds at 44.1 kHz.
+        guard modelKind == .stageSixStem else {
+            throw StemModelRuntimeError.invalidModel("unsupported Stage model")
+        }
+        let model = try await loadModel(modelKind, at: modelURL)
+        let contract = try SpectralContract(for: modelKind)
+        defer { vDSP_destroy_fftsetup(contract.setup) }
         var output = StereoAudio(frameCount: audio.frameCount, sampleRate: audio.sampleRate)
         var offset = 0
 
         while offset < audio.frameCount {
-            let count = min(chunkFrames, audio.frameCount - offset)
-            let input = try MLMultiArray(shape: [1, 2, chunkFrames as NSNumber], dataType: .float32)
-            let inputPointer = input.dataPointer.assumingMemoryBound(to: Float32.self)
-            for channel in 0..<2 {
-                let base = channel * chunkFrames
-                for frame in 0..<count {
-                    inputPointer[base + frame] = audio[channel, offset + frame]
-                }
+            let count = min(contract.chunkFrames, audio.frameCount - offset)
+            let spectrum = try MLMultiArray(shape: [1 as NSNumber, NSNumber(value: contract.bins * 2), NSNumber(value: contract.frames), 2 as NSNumber], dataType: .float32)
+            fillSpectrum(spectrum, audio: audio, offset: offset, count: count,
+                         fftSize: contract.fftSize, hop: contract.hop, bins: contract.bins,
+                         frames: contract.frames, setup: contract.setup)
+            let outputs = try predictionOutputs(model: model, input: spectrum)
+            let names = ["vocals_spectrum", "drums_spectrum", "bass_spectrum", "guitar_spectrum", "piano_spectrum"]
+            let stems = names.compactMap { name -> [Float]? in
+                guard let array = outputs[name] else { return nil }
+                return inverseSpectrum(array, chunkFrames: contract.chunkFrames,
+                                       fftSize: contract.fftSize, hop: contract.hop,
+                                       bins: contract.bins, frames: contract.frames,
+                                       setup: contract.setup)
             }
-            let sources = try prediction(model: model, input: input)
-            let sourceFrames = 441_000
-            let stems = 6
+            guard stems.count == names.count else {
+                throw StemModelRuntimeError.invalidModel("Stage model outputs are incomplete")
+            }
             for frame in 0..<count {
                 var left: Float = 0
                 var right: Float = 0
-                for stem in 0..<stems {
+                var residualLeft = audio[0, offset + frame]
+                var residualRight = audio[1, offset + frame]
+                for (stem, audioStem) in stems.enumerated() {
                     let gain = stemGain(stem, preset: settings.preset)
                     let pan = stemPan(stem, width: settings.parameters.width)
                     let leftPan = cos((pan + 1) * .pi / 4) * gain
                     let rightPan = sin((pan + 1) * .pi / 4) * gain
-                    let stemBase = stem * 2 * sourceFrames
-                    let sourceLeft = modelValue(sources, at: stemBase + frame)
-                    let sourceRight = modelValue(sources, at: stemBase + sourceFrames + frame)
+                    let sourceLeft = audioStem[frame]
+                    let sourceRight = audioStem[contract.chunkFrames + frame]
                     left += sourceLeft * leftPan
                     right += sourceRight * rightPan
+                    residualLeft -= sourceLeft
+                    residualRight -= sourceRight
                 }
+                let otherGain = stemGain(5, preset: settings.preset)
+                left += residualLeft * otherGain
+                right += residualRight * otherGain
                 output[0, offset + frame] = softClip(left * 0.82)
                 output[1, offset + frame] = softClip(right * 0.82)
             }
@@ -122,31 +164,32 @@ actor StemModelRuntime {
     }
 
     private func renderSing(_ audio: StereoAudio, mode: SingMode,
+                            modelKind: StemModelKind,
                             modelURL: URL) async throws -> StereoAudio {
-        let model = try await loadModel(.sing, at: modelURL)
+        let model = try await loadModel(modelKind, at: modelURL)
         let sampleRate = audio.sampleRate
-        let chunkFrames = 88_200 // two seconds at 44.1 kHz
-        let fftSize = 2_048
-        let hop = 441
-        let bins = 1_025
-        let frames = 201
-        let setup = vDSP_create_fftsetup(vDSP_Length(log2(Double(fftSize))), FFTRadix(kFFTRadix2))
-        guard let setup else { throw StemModelRuntimeError.invalidModel("FFT setup") }
-        defer { vDSP_destroy_fftsetup(setup) }
+        let contract = try SpectralContract(for: modelKind)
+        defer { vDSP_destroy_fftsetup(contract.setup) }
 
         var output = StereoAudio(frameCount: audio.frameCount, sampleRate: sampleRate)
         var offset = 0
         while offset < audio.frameCount {
-            let count = min(chunkFrames, audio.frameCount - offset)
-            let spectrum = try MLMultiArray(shape: [1 as NSNumber, 2_050 as NSNumber, frames as NSNumber, 2 as NSNumber], dataType: .float32)
+            let count = min(contract.chunkFrames, audio.frameCount - offset)
+            let spectrum = try MLMultiArray(shape: [1 as NSNumber, NSNumber(value: contract.bins * 2), NSNumber(value: contract.frames), 2 as NSNumber], dataType: .float32)
             fillSpectrum(spectrum, audio: audio, offset: offset, count: count,
-                         fftSize: fftSize, hop: hop, bins: bins, frames: frames, setup: setup)
-            let vocals = try prediction(model: model, input: spectrum)
-            let vocalAudio = inverseSpectrum(vocals, chunkFrames: chunkFrames, fftSize: fftSize,
-                                             hop: hop, bins: bins, frames: frames, setup: setup)
+                         fftSize: contract.fftSize, hop: contract.hop, bins: contract.bins,
+                         frames: contract.frames, setup: contract.setup)
+            let outputs = try predictionOutputs(model: model, input: spectrum)
+            guard let vocals = outputs["vocals_spectrum"] ?? outputs.values.first else {
+                throw StemModelRuntimeError.invalidModel("missing vocals output")
+            }
+            let vocalAudio = inverseSpectrum(vocals, chunkFrames: contract.chunkFrames,
+                                             fftSize: contract.fftSize, hop: contract.hop,
+                                             bins: contract.bins, frames: contract.frames,
+                                             setup: contract.setup)
             for frame in 0..<count {
                 for channel in 0..<2 {
-                    let vocal = vocalAudio[channel * chunkFrames + frame]
+                    let vocal = vocalAudio[channel * contract.chunkFrames + frame]
                     let original = audio[channel, offset + frame]
                     output[channel, offset + frame] = mode == .vocalsOnly ? vocal : original - vocal
                 }
@@ -377,6 +420,45 @@ actor StemModelRuntime {
             if value >= upperBound { value = 2 * upperBound - value - 2 }
         }
         return value
+    }
+}
+
+private struct SpectralContract {
+    let fftSize: Int
+    let hop: Int
+    let bins: Int
+    let frames: Int
+    let chunkFrames: Int
+    let setup: FFTSetup
+
+    init(for kind: StemModelKind) throws {
+        switch kind {
+        case .sing:
+            fftSize = 2_048
+            hop = 441
+            bins = 1_025
+            frames = 201
+        case .singLight:
+            fftSize = 4_096
+            hop = 1_024
+            bins = 2_049
+            frames = 85
+        case .stageSixStem:
+            fftSize = 2_048
+            hop = 512
+            bins = 1_025
+            frames = 173
+        case .singStemsHQ:
+            fftSize = 4_096
+            hop = 1_024
+            bins = 2_049
+            frames = 88
+        }
+        chunkFrames = frames * hop
+        guard let setup = vDSP_create_fftsetup(vDSP_Length(log2(Double(fftSize))), FFTRadix(kFFTRadix2)) else {
+            throw StemModelRuntimeError.invalidModel("FFT setup")
+        }
+        self.setup = setup
     }
 }
 
