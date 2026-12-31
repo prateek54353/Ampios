@@ -34,10 +34,14 @@ struct AudioPipelineView: View {
                             get: { StageControlsView.RoomPreset(rawValue: sound.settings.stage.preset.rawValue) ?? .studio },
                             set: { sound.setStagePreset(StagePreset(rawValue: $0.rawValue) ?? .studio) }
                         ),
-                        singStatus: modelStatus(for: .sing),
-                        stemStatus: modelStatus(for: .stageSixStem),
-                        onDownloadSing: { stemModels.download(.sing) },
-                        onDownloadStem: { stemModels.download(.stageSixStem) }
+                        singModel: Binding(get: { sound.settings.singModel }, set: { sound.setSingModel($0) }),
+                        stageModel: Binding(get: { sound.settings.stageModel }, set: { sound.setStageModel($0) }),
+                        singHeatWarning: Binding(get: { sound.settings.singHeatWarningEnabled }, set: { sound.setSingHeatWarning($0) }),
+                        singBatteryWarning: Binding(get: { sound.settings.singBatteryWarningEnabled }, set: { sound.setSingBatteryWarning($0) }),
+                        singStatus: modelStatus(for: sound.settings.singModel),
+                        stemStatus: modelStatus(for: sound.settings.stageModel),
+                        onDownloadSing: { stemModels.download(sound.settings.singModel) },
+                        onDownloadStem: { stemModels.download(sound.settings.stageModel) }
                     )
                     stage("Track Info", icon: "doc", rows: trackRows)
                     stage("Decoder", icon: "cpu", rows: decoderRows)
