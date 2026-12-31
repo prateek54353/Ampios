@@ -18,7 +18,7 @@ Ampios is a GPL-3.0 licensed native music player that continues the Amp codebase
 
 ## Architecture
 
-The iOS app is written in Swift and SwiftUI. `Ampios/Core` contains the library, database, playback, audio DSP, metadata, lyrics, and settings services. `Ampios/Features` contains player, library, settings, artwork, transfer, mixes, and tag repair screens. `WidgetShared` contains the playback snapshot, shared storage, URL launch requests, and App Intents used by the app and WidgetKit extension. `AmpiosTests` and `AmpiosInteractionTests` cover unit and UI behavior.
+The iOS app is written in Swift and SwiftUI. `SONORA/Core` contains the library, database, playback, audio DSP, metadata, lyrics, and settings services. `SONORA/Features` contains player, library, settings, artwork, transfer, mixes, and tag repair screens. `WidgetShared` contains the playback snapshot, shared storage, URL launch requests, and App Intents used by the app and WidgetKit extension. `SONORATests` and `SONORAInteractionTests` cover unit and UI behavior.
 
 The Xcode project is generated from `project.yml` with XcodeGen. The existing `Amp` module, target, and source paths remain stable to preserve project and test wiring.
 
