@@ -1,10 +1,10 @@
-# SONORA
+# Ampios
 
 **YOUR MUSIC. YOUR SOUND.**
 
-SONORA is a native iOS player for a personal music collection. It keeps playback on device and brings library browsing, audio controls, synchronized lyrics, artwork, and widgets together in a focused listening interface.
+Ampios is a native iOS player for a personal music collection. It keeps playback on device and brings library browsing, audio controls, synchronized lyrics, artwork, and widgets together in a focused listening interface.
 
-SONORA is a GPL-3.0 licensed native music player that continues the Amp codebase and its Erhu iOS and Android upstream work. Upstream attribution and third-party notices remain in force.
+Ampios is a GPL-3.0 licensed native music player that continues the Amp codebase and its Erhu iOS and Android upstream work. Upstream attribution and third-party notices remain in force.
 
 ## Features
 
@@ -18,7 +18,7 @@ SONORA is a GPL-3.0 licensed native music player that continues the Amp codebase
 
 ## Architecture
 
-The iOS app is written in Swift and SwiftUI. `SONORA/Core` contains the library, database, playback, audio DSP, metadata, lyrics, and settings services. `SONORA/Features` contains player, library, settings, artwork, transfer, mixes, and tag repair screens. `WidgetShared` contains the playback snapshot, shared storage, URL launch requests, and App Intents used by the app and WidgetKit extension. `SONORATests` and `SONORAInteractionTests` cover unit and UI behavior.
+The iOS app is written in Swift and SwiftUI. `Ampios/Core` contains the library, database, playback, audio DSP, metadata, lyrics, and settings services. `Ampios/Features` contains player, library, settings, artwork, transfer, mixes, and tag repair screens. `WidgetShared` contains the playback snapshot, shared storage, URL launch requests, and App Intents used by the app and WidgetKit extension. `AmpiosTests` and `AmpiosInteractionTests` cover unit and UI behavior.
 
 The Xcode project is generated from `project.yml` with XcodeGen. The existing `Amp` module, target, and source paths remain stable to preserve project and test wiring.
 
@@ -33,8 +33,8 @@ On macOS:
 ```sh
 brew install xcodegen
 xcodegen generate
-xcodebuild -resolvePackageDependencies -project SONORA.xcodeproj -scheme Amp
-xcodebuild test -project SONORA.xcodeproj -scheme Amp -destination 'platform=iOS Simulator,name=iPhone 16'
+xcodebuild -resolvePackageDependencies -project Ampios.xcodeproj -scheme Amp
+xcodebuild test -project Ampios.xcodeproj -scheme Amp -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
 See [docs/BUILDING.md](docs/BUILDING.md) for the CI workflows and build details.
@@ -59,4 +59,4 @@ They are placeholders, not claims of domain ownership. The old Amp and Erhu URL 
 
 ## Upstream project links
 
-Official SONORA links: [source](https://github.com/prateek54353/SONORA), [releases](https://github.com/prateek54353/SONORA/releases), and [issues](https://github.com/prateek54353/SONORA/issues).
+Official Ampios links: [source](https://github.com/prateek54353/Ampios), [releases](https://github.com/prateek54353/Ampios/releases), and [issues](https://github.com/prateek54353/Ampios/issues).
