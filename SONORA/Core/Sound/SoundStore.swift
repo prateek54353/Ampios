@@ -7,7 +7,7 @@ import Observation
 @Observable
 final class SoundStore {
     private(set) var settings: SoundSettings
-    /// Lets playback prepare a cached Core ML render when Sing/Stage changes.
+    /// Lets playback prepare a cached Core ML render when Sing changes.
     var onAudioModelSettingsChanged: (() -> Void)?
     @ObservationIgnored private let kernel: EqKernel
     @ObservationIgnored private let stageKernel: StageKernel
@@ -34,13 +34,9 @@ final class SoundStore {
 
     func setSingMode(_ mode: SingMode) { change { $0.singMode = mode } }
 
-    func setSingModel(_ model: StemModelKind) { change { $0.singModel = model } }
-
-    func setStageModel(_ model: StemModelKind) { change { $0.stageModel = model } }
-
-    func setSingHeatWarning(_ enabled: Bool) { change { $0.singHeatWarningEnabled = enabled } }
-
-    func setSingBatteryWarning(_ enabled: Bool) { change { $0.singBatteryWarningEnabled = enabled } }
+    func setSingLevel(_ level: Float) {
+        change { $0.singLevel = level.clamped(-1, 1) }
+    }
 
     func setMode(_ mode: EqualizerMode) { change { $0.mode = mode } }
 
