@@ -1,4 +1,4 @@
-name: SONORA
+name: Ampios
 options:
   bundleIdPrefix: com.prateek.ampios
   deploymentTarget:
