@@ -87,10 +87,15 @@ struct SoundSettings: Equatable, Codable {
     var trebleDb: Float = 0
     var stage = StageSettings()
     var singMode: SingMode = .original
+    var singModel: StemModelKind = .singLight
+    var stageModel: StemModelKind = .stageSixStem
+    var singHeatWarningEnabled = true
+    var singBatteryWarningEnabled = true
 
     private enum CodingKeys: String, CodingKey {
         case isEqEnabled, bands, activeBandCount, selectedBandIndex, activePresetId, customPresets
-        case mode, graphicGains, bassDb, trebleDb, stage, singMode
+        case mode, graphicGains, bassDb, trebleDb, stage, singMode, singModel, stageModel
+        case singHeatWarningEnabled, singBatteryWarningEnabled
     }
 
     init() {}
@@ -109,6 +114,10 @@ struct SoundSettings: Equatable, Codable {
         trebleDb = try c.decodeIfPresent(Float.self, forKey: .trebleDb) ?? 0
         stage = (try? c.decodeIfPresent(StageSettings.self, forKey: .stage)) ?? StageSettings()
         singMode = (try? c.decodeIfPresent(SingMode.self, forKey: .singMode)) ?? .original
+        singModel = (try? c.decodeIfPresent(StemModelKind.self, forKey: .singModel)) ?? .singLight
+        stageModel = (try? c.decodeIfPresent(StemModelKind.self, forKey: .stageModel)) ?? .stageSixStem
+        singHeatWarningEnabled = try c.decodeIfPresent(Bool.self, forKey: .singHeatWarningEnabled) ?? true
+        singBatteryWarningEnabled = try c.decodeIfPresent(Bool.self, forKey: .singBatteryWarningEnabled) ?? true
     }
 
     var allPresets: [EqPreset] { EqPreset.defaults + customPresets }
