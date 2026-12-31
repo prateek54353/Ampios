@@ -509,7 +509,8 @@ enum LibraryMixes {
         let artistId = played ?? byArtist.filter { $0.value.count >= 6 }
             .max { a, b in a.value.count != b.value.count ? a.value.count < b.value.count : -a.key < -b.key }?.key
         guard let artistId, let songs = byArtist[artistId] else { return nil }
-        let name = songs.sorted { $0.songId < $1.songId }.first!.artist
+        guard let firstSong = songs.min(by: { $0.songId < $1.songId }) else { return nil }
+        let name = firstSong.artist
         let how = played != nil ? "The artist you play most, every song of theirs you have" : "The artist with the most songs in your library"
         let ranked = songs.map { ($0.songId, Float(profile.history($0.songId).plays)) }
         guard var mix = SmartMixEngine.finish(profile, .spotlight, ranked, minimum: 6, description: how, perArtist: .max, perAlbum: .max)
