@@ -147,7 +147,11 @@ enum LibraryModelBuilder {
         var out: [Int64: SongAssignment] = [:]
         for (songId, list) in credits {
             let lead = list.first { $0.role == .primary } ?? list.first
-            out[songId] = SongAssignment(albumId: albumOf[songId]!, primaryArtistId: lead.map { identity.idOf($0.key) } ?? noArtistId)
+            guard let albumId = albumOf[songId] else {
+                // A malformed/incomplete grouping must not take down the whole scan.
+                continue
+            }
+            out[songId] = SongAssignment(albumId: albumId, primaryArtistId: lead.map { identity.idOf($0.key) } ?? noArtistId)
         }
         return out
     }
@@ -181,8 +185,8 @@ enum LibraryModelBuilder {
         }
         let songCounts = Dictionary(grouping: creditRows, by: \.artistId).mapValues { Set($0.map(\.songId)).count }
         let albumCounts = Dictionary(grouping: albumArtists, by: \.artistId).mapValues { Set($0.map(\.albumId)).count }
-        return Set(songCounts.keys).union(albumCounts.keys).sorted().map { id in
-            let key = keyOfId[id]!
+        return Set(songCounts.keys).union(albumCounts.keys).sorted().compactMap { id in
+            guard let key = keyOfId[id] else { return nil }
             return ArtistRow(
                 id: id, key: key, name: names[key] ?? key, songCount: songCounts[id] ?? 0,
                 albumCount: albumCounts[id] ?? 0, isUnresolved: false
