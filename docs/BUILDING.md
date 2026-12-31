@@ -1,6 +1,6 @@
-# Building SONORA
+# Building Ampios
 
-SONORA requires macOS and Xcode to generate and build its iOS project. Windows supports source editing and portable script checks, but not XcodeGen, iOS SDK builds, or simulator tests.
+Ampios requires macOS and Xcode to generate and build its iOS project. Windows supports source editing and portable script checks, but not XcodeGen, iOS SDK builds, or simulator tests.
 
 ## Local macOS setup
 
@@ -9,11 +9,11 @@ Install Xcode 16 or later with the iOS 17 SDK, then install XcodeGen:
 ```sh
 brew install xcodegen
 xcodegen generate
-xcodebuild -resolvePackageDependencies -project SONORA.xcodeproj -scheme Amp
-xcodebuild test -project SONORA.xcodeproj -scheme Amp -destination 'platform=iOS Simulator,name=iPhone 16'
+xcodebuild -resolvePackageDependencies -project Ampios.xcodeproj -scheme Amp
+xcodebuild test -project Ampios.xcodeproj -scheme Amp -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-The `Amp` scheme and target names remain internal project identifiers. The installed app display name is SONORA. Project target identifiers and app-group settings are documented in the repository README.
+The `Amp` scheme and target names remain internal project identifiers. The installed app display name is Ampios. Project target identifiers and app-group settings are documented in the repository README.
 
 ## GitHub Actions
 
