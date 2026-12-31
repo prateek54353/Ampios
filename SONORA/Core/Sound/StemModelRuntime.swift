@@ -323,10 +323,11 @@ actor StemModelRuntime {
 
     private func transform(real: inout [Float], imag: inout [Float], setup: FFTSetup,
                            direction: FFTDirection) {
+        let log2Count = vDSP_Length(log2(Double(real.count)))
         real.withUnsafeMutableBufferPointer { realBuffer in
             imag.withUnsafeMutableBufferPointer { imagBuffer in
                 var split = DSPSplitComplex(realp: realBuffer.baseAddress!, imagp: imagBuffer.baseAddress!)
-                vDSP_fft_zip(setup, &split, 1, vDSP_Length(log2(Double(real.count))), direction)
+                vDSP_fft_zip(setup, &split, 1, log2Count, direction)
             }
         }
     }
@@ -414,3 +415,5 @@ enum StemModelRuntimeError: LocalizedError {
         }
     }
 }
+
+// macOS 15 compile retry.
