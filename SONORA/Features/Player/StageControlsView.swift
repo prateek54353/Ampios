@@ -6,22 +6,6 @@ import SwiftUI
 /// download actions, which keeps the UI usable while the audio/model services are being
 /// wired into `AppServices`.
 struct StageControlsView: View {
-    enum SingMode: String, CaseIterable, Identifiable {
-        case original
-        case singAlong
-        case vocalsOnly
-
-        var id: String { rawValue }
-
-        var title: String {
-            switch self {
-            case .original: "Original"
-            case .singAlong: "Sing along"
-            case .vocalsOnly: "Vocals only"
-            }
-        }
-    }
-
     enum RoomPreset: String, CaseIterable, Identifiable, Codable {
         case onStage
         case studio
