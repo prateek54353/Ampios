@@ -1,12 +1,12 @@
-name: Fast iOS validation
+name: Fast Ampios iOS validation
 run-name: Fast iOS compile — ${{ github.ref_name }}
 on:
   push:
     branches:
       - 'personal-build/**'
     paths:
-      - 'SONORA/**'
-      - 'SONORAPlayerWidget/**'
+      - 'Ampios/**'
+      - 'AmpiosPlayerWidget/**'
       - 'WidgetShared/**'
       - 'Support/**'
       - 'project.yml'
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -o pipefail
           if ! xcodebuild build \
-            -project SONORA.xcodeproj \
+            -project Ampios.xcodeproj \
             -scheme Amp \
             -configuration Debug \
             -destination 'generic/platform=iOS' \
